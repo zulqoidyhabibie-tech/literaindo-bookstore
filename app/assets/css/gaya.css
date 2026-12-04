@@ -4155,3 +4155,75 @@ fieldset.serah legend {
 .formulir.formulir-email {
 	max-width: 640px;
 }
+
+/* Admin → HKI → Jenis ciptaan */
+.jenis-hki h3 .catatan {
+	font-weight: 400;
+}
+
+.jenis-hki__semua {
+	margin: 0;
+	font-size: 0.82rem;
+}
+
+.jenis-hki__semua .tautan-tombol {
+	margin: 0;
+	font-size: 0.82rem;
+}
+
+.jenis-hki__daftar {
+	margin: 0.3rem 0 0;
+	padding: 0;
+	list-style: none;
+	max-height: 320px;
+	overflow-y: auto;
+}
+
+.jenis-hki__baris {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.2rem 0;
+	border-bottom: 1px solid var(--garis);
+}
+
+.jenis-hki__baris:last-child {
+	border-bottom: 0;
+}
+
+.jenis-hki__baris label {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin: 0;
+	font-size: 0.9rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.jenis-hki__baris input {
+	width: 17px;
+	height: 17px;
+	accent-color: var(--warna-utama);
+}
+
+.jenis-hki__baris .ikon-tombol {
+	width: 28px;
+	height: 28px;
+	flex: none;
+}
+
+.ikon-tombol--hapus {
+	color: #b42318;
+}
+
+.ikon-tombol--hapus:hover,
+.ikon-tombol--hapus:focus-visible {
+	background: #fdecea;
+	border-color: #b42318;
+}
+
+.jenis-hki__pulih {
+	margin-top: 1rem;
+}

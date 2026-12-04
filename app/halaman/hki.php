@@ -16,22 +16,230 @@ const STATUS_HKI = [
 	'DITOLAK'          => ['Ditolak', 'Permohonan tidak dapat diproses', ''],
 ];
 
-const JENIS_CIPTAAN = [
-	'buku'         => 'Buku',
-	'ebook'        => 'Buku elektronik (e-book)',
-	'modul'        => 'Modul, diktat, atau bahan ajar',
+/** Jenis ciptaan mengikuti daftar jenis & sub-jenis ciptaan pada e-Hak Cipta DJKI. Kunci disimpan di hki.jenis_ciptaan (maks. 30 huruf). */
+const JENIS_CIPTAAN_KELOMPOK = [
+	'Karya Tulisan' => [
+		'atlas' => 'Atlas',
+		'biografi' => 'Biografi',
+		'booklet' => 'Booklet',
+		'buku' => 'Buku',
+		'buku_mewarnai' => 'Buku Mewarnai',
+		'buku_panduan_petunjuk' => 'Buku Panduan/Petunjuk',
+		'buku_pelajaran' => 'Buku Pelajaran',
+		'buku_saku' => 'Buku Saku',
+		'bunga_rampai' => 'Bunga Rampai',
+		'cerita_bergambar' => 'Cerita Bergambar',
+		'diklat' => 'Diklat',
+		'dongeng' => 'Dongeng',
+		'ebook' => 'E-book',
+		'ensiklopedia' => 'Ensiklopedia',
+		'jurnal' => 'Jurnal',
+		'kamus' => 'Kamus',
+		'karya_ilmiah' => 'Karya Ilmiah',
+		'artikel' => 'Artikel',
+		'disertasi' => 'Disertasi',
+		'skripsi' => 'Skripsi',
+		'tesis' => 'Tesis',
+		'karya_tulis_lainnya' => 'Karya Tulis Lainnya',
+		'komik' => 'Komik',
+		'laporan_penelitian' => 'Laporan Penelitian',
+		'majalah' => 'Majalah',
+		'makalah' => 'Makalah',
+		'modul' => 'Modul',
+		'naskah_drama_pertunjukan' => 'Naskah Drama/Pertunjukan',
+		'naskah_film' => 'Naskah Film',
+		'naskah_karya_siaran' => 'Naskah Karya Siaran',
+		'naskah_karya_sinematografi' => 'Naskah Karya Sinematografi',
+		'novel' => 'Novel',
+		'perwajahan_karya_tulis' => 'Perwajahan Karya Tulis',
+		'proposal_penelitian' => 'Proposal Penelitian',
+		'puisi' => 'Puisi',
+		'resensi' => 'Resensi',
+		'resume_ringkasan' => 'Resume/Ringkasan',
+		'saduran' => 'Saduran',
+		'sinopsis' => 'Sinopsis',
+		'tafsir' => 'Tafsir',
+		'terjemahan' => 'Terjemahan',
+	],
+	'Karya Seni' => [
+		'alat_peraga' => 'Alat Peraga',
+		'arsitektur' => 'Arsitektur',
+		'baliho' => 'Baliho',
+		'banner' => 'Banner',
+		'brosur' => 'Brosur',
+		'diorama' => 'Diorama',
+		'flyer' => 'Flyer',
+		'kaligrafi' => 'Kaligrafi',
+		'karya_seni_batik' => 'Karya Seni Batik',
+		'karya_seni_rupa' => 'Karya Seni Rupa',
+		'kolase' => 'Kolase',
+		'leaflet' => 'Leaflet',
+		'motif_sasirangan' => 'Motif Sasirangan',
+		'motif_tapis' => 'Motif Tapis',
+		'motif_tenun_ikat' => 'Motif Tenun Ikat',
+		'motif_ulos' => 'Motif Ulos',
+		'pamflet' => 'Pamflet',
+		'peta' => 'Peta',
+		'poster' => 'Poster',
+		'seni_gambar' => 'Seni Gambar',
+		'seni_ilustrasi' => 'Seni Ilustrasi',
+		'seni_lukis' => 'Seni Lukis',
+		'seni_motif' => 'Seni Motif',
+		'seni_motif_lainnya' => 'Seni Motif Lainnya',
+		'seni_pahat' => 'Seni Pahat',
+		'seni_patung' => 'Seni Patung',
+		'seni_rupa' => 'Seni Rupa',
+		'seni_songket' => 'Seni Songket',
+		'seni_terapan' => 'Seni Terapan',
+		'seni_umum' => 'Seni Umum',
+		'sketsa' => 'Sketsa',
+		'spanduk' => 'Spanduk',
+		'ukiran' => 'Ukiran',
+	],
+	'Komposisi Musik' => [
+		'aransemen' => 'Aransemen',
+		'lagu_musik_dengan_teks' => 'Lagu (Musik dengan Teks)',
+		'musik' => 'Musik',
+		'musik_blues' => 'Musik Blues',
+		'musik_country' => 'Musik Country',
+		'musik_dangdut' => 'Musik Dangdut',
+		'musik_elektronik' => 'Musik Elektronik',
+		'musik_funk' => 'Musik Funk',
+		'musik_gospel' => 'Musik Gospel',
+		'musik_hip_hop_rap_rapcore' => 'Musik Hip Hop, Rap, Rapcore',
+		'musik_jazz' => 'Musik Jazz',
+		'musik_karawitan' => 'Musik Karawitan',
+		'musik_klasik' => 'Musik Klasik',
+		'musik_latin' => 'Musik Latin',
+		'musik_metal' => 'Musik Metal',
+		'musik_pop' => 'Musik Pop',
+		'musik_rhythm_and_blues' => 'Musik Rhythm and Blues',
+		'musik_rock' => 'Musik Rock',
+		'musik_ska_reggae_dub' => 'Musik SKA, Reggae, Dub',
+		'musik_tanpa_teks' => 'Musik Tanpa Teks',
+	],
+	'Karya Audio Visual' => [
+		'film' => 'Film',
+		'film_cerita' => 'Film Cerita',
+		'film_dokumenter' => 'Film Dokumenter',
+		'film_iklan' => 'Film Iklan',
+		'film_kartun' => 'Film Kartun',
+		'karya_rekaman_video' => 'Karya Rekaman Video',
+		'karya_siaran' => 'Karya Siaran',
+		'karya_siaran_media_radio' => 'Karya Siaran Media Radio',
+		'siaran_televisi_film' => 'Karya Siaran Media Televisi dan Film',
+		'karya_siaran_video' => 'Karya Siaran Video',
+		'karya_sinematografi' => 'Karya Sinematografi',
+		'kuliah' => 'Kuliah',
+		'reportase' => 'Reportase',
+	],
+	'Karya Fotografi' => [
+		'karya_fotografi' => 'Karya Fotografi',
+		'potret' => 'Potret',
+	],
+	'Karya Drama & Koreografi' => [
+		'drama_pertunjukan' => 'Drama/Pertunjukan',
+		'drama_musikal' => 'Drama Musikal',
+		'ketoprak' => 'Ketoprak',
+		'komedi_lawak' => 'Komedi/Lawak',
+		'koreografi' => 'Koreografi',
+		'lenong' => 'Lenong',
+		'ludruk' => 'Ludruk',
+		'opera' => 'Opera',
+		'pantomim' => 'Pantomim',
+		'pentas_musik' => 'Pentas Musik',
+		'pewayangan' => 'Pewayangan',
+		'seni_akrobat' => 'Seni Akrobat',
+		'seni_pertunjukan' => 'Seni Pertunjukan',
+		'sirkus' => 'Sirkus',
+		'sulap' => 'Sulap',
+		'tari_sendratari' => 'Tari (Sendratari)',
+	],
+	'Karya Rekaman' => [
+		'ceramah' => 'Ceramah',
+		'karya_rekaman_suara_atau_bunyi' => 'Karya Rekaman Suara atau Bunyi',
+		'khutbah' => 'Khutbah',
+		'pidato' => 'Pidato',
+	],
+	'Karya Lainnya' => [
+		'basis_data' => 'Basis Data',
+		'kompilasi_ciptaan_data' => 'Kompilasi Ciptaan/Data',
+		'permainan_video' => 'Permainan Video',
+		'program_komputer' => 'Program Komputer',
+	],
+];
+
+/** Pilihan lama (sebelum Des 2026), tetap dibaca untuk permohonan yang sudah ada. */
+const JENIS_CIPTAAN_LAMA = [
 	'panduan'      => 'Buku panduan atau petunjuk',
-	'karya_ilmiah' => 'Karya ilmiah, artikel, atau jurnal',
-	'novel'        => 'Novel atau cerita',
-	'puisi'        => 'Puisi atau antologi',
 	'program'      => 'Program komputer atau aplikasi',
 	'seni'         => 'Gambar, ilustrasi, atau seni rupa',
-	'musik'        => 'Lagu atau musik',
 	'video'        => 'Video atau film',
 	'foto'         => 'Fotografi',
 	'poster'       => 'Poster, infografis, atau desain',
 	'lainnya'      => 'Lainnya',
 ];
+
+/**
+ * Daftar jenis ciptaan yang berlaku: bawaan JENIS_CIPTAAN_KELOMPOK, atau versi yang sudah diatur admin
+ * (pengaturan hki_jenis_ciptaan, JSON). Bentuk: ['daftar' => [jenis => [kunci => ['nama' => ..., 'tampil' => bool]]], 'arsip' => [kunci => nama]].
+ * 'arsip' menyimpan nama pilihan yang sudah dihapus agar permohonan lama tetap terbaca.
+ */
+function jenis_ciptaan_atur(bool $segarkan = false): array
+{
+	static $atur = null;
+	if ($atur === null || $segarkan) {
+		$json = json_decode(pengaturan('hki_jenis_ciptaan'), true);
+		if (is_array($json) && isset($json['daftar']) && is_array($json['daftar'])) {
+			$atur = ['daftar' => $json['daftar'], 'arsip' => (array) ($json['arsip'] ?? [])];
+		} else {
+			$atur = ['daftar' => [], 'arsip' => []];
+			foreach (JENIS_CIPTAAN_KELOMPOK as $jenis => $sub) {
+				foreach ($sub as $k => $nama) {
+					$atur['daftar'][$jenis][$k] = ['nama' => $nama, 'tampil' => true];
+				}
+			}
+		}
+	}
+	return $atur;
+}
+
+function simpan_jenis_ciptaan(array $atur): void
+{
+	simpan_pengaturan('hki_jenis_ciptaan', json_encode(['daftar' => $atur['daftar'], 'arsip' => $atur['arsip']], JSON_UNESCAPED_UNICODE));
+	jenis_ciptaan_atur(true);
+}
+
+/** Peta datar kunci => [jenis, sub-jenis]. Tanpa $semua hanya pilihan yang ditampilkan di formulir. */
+function jenis_ciptaan_bawaan(): string
+{
+	$d = jenis_ciptaan_daftar();
+	return isset($d['buku']) ? 'buku' : (string) (array_key_first($d) ?? 'buku');
+}
+
+function jenis_ciptaan_daftar(bool $semua = false): array
+{
+	$peta = [];
+	foreach (jenis_ciptaan_atur()['daftar'] as $jenis => $sub) {
+		foreach ($sub as $k => $d) {
+			if ($semua || !empty($d['tampil'])) {
+				$peta[(string) $k] = [$jenis, $d['nama']];
+			}
+		}
+	}
+	return $peta;
+}
+
+/** Nama jenis ciptaan untuk ditampilkan, mis. "Buku (Karya Tulisan)"; pilihan lama atau yang sudah dihapus tetap terbaca. */
+function nama_jenis_ciptaan(?string $kunci, bool $lengkap = true): string
+{
+	$kunci = (string) $kunci;
+	$d = jenis_ciptaan_daftar(true)[$kunci] ?? null;
+	if ($d) {
+		return $lengkap ? $d[1] . ' (' . $d[0] . ')' : $d[1];
+	}
+	return jenis_ciptaan_atur()['arsip'][$kunci] ?? JENIS_CIPTAAN_LAMA[$kunci] ?? $kunci;
+}
 
 const JENIS_BERKAS_HKI = [
 	'ktp'        => ['KTP seluruh pencipta', ['pdf', 'jpg', 'jpeg', 'png'], 10],
@@ -44,6 +252,7 @@ const JENIS_BERKAS_HKI = [
 
 const MAKS_PENCIPTA = 10;
 const KOLOM_PENCIPTA = ['nama' => 'Nama lengkap', 'nik' => 'NIK', 'kewarganegaraan' => 'Kewarganegaraan', 'alamat' => 'Alamat lengkap', 'kode_pos' => 'Kode pos', 'email' => 'Email', 'hp' => 'Nomor HP/WhatsApp'];
+
 
 function harga_hki(): int
 {
@@ -295,7 +504,7 @@ function hki_daftar(bool $post): void
 			$baris .= '<li class="daftar-pengajuan__item' . ($giliran ? ' perlu-tindakan' : '') . '">
 				<a href="' . e(url('/akun/hki/' . $h['id'])) . '"><strong>' . e($h['judul']) . '</strong></a>
 				' . label_hki($h['status']) . '
-				<span class="catatan">' . e(no_hki($h)) . ' · ' . e(JENIS_CIPTAAN[$h['jenis_ciptaan']] ?? $h['jenis_ciptaan']) . ($h['pengajuan_id'] ? ' · dari pengajuan buku' : '') . ' · diperbarui ' . e(tanggal($h['diubah'])) . '</span>
+				<span class="catatan">' . e(no_hki($h)) . ' · ' . e(nama_jenis_ciptaan($h['jenis_ciptaan'])) . ($h['pengajuan_id'] ? ' · dari pengajuan buku' : '') . ' · diperbarui ' . e(tanggal($h['diubah'])) . '</span>
 			</li>';
 		}
 		$isi = '<section class="panel"><div class="judul-baris"><h1>Pengajuan HKI</h1><a class="tombol" href="' . e(url('/akun/hki/baru')) . '">Ajukan HKI</a></div>' . $pengantar . '<ul class="daftar-pengajuan">' . $baris . '</ul></section>';
@@ -369,7 +578,7 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 	$kode = $post && $boleh_kode ? strtoupper(trim(mb_substr(input('kode_khusus'), 0, 30))) : (string) ($h['kode_khusus'] ?? '');
 	[$biaya_otomatis, $jenis_otomatis] = biaya_hki_untuk((int) $u['id'], $pj, $kode);
 	$v = $h ?: [
-		'jenis_ciptaan' => 'buku',
+		'jenis_ciptaan' => jenis_ciptaan_bawaan(),
 		'judul' => $pj ? trim($pj['judul'] . ($pj['subjudul'] ? ': ' . $pj['subjudul'] : '')) : '',
 		'uraian' => $pj['sinopsis'] ?? '',
 		'tanggal_umum' => '',
@@ -388,7 +597,7 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 
 	if ($post) {
 		$v = array_merge($v, [
-			'jenis_ciptaan' => isset(JENIS_CIPTAAN[input('jenis_ciptaan')]) ? input('jenis_ciptaan') : 'buku',
+			'jenis_ciptaan' => isset(jenis_ciptaan_daftar()[input('jenis_ciptaan')]) || ($h && input('jenis_ciptaan') === $h['jenis_ciptaan']) ? input('jenis_ciptaan') : jenis_ciptaan_bawaan(),
 			'judul' => mb_substr(input('judul'), 0, 255),
 			'uraian' => mb_substr(input('uraian'), 0, 5000),
 			'tanggal_umum' => preg_match('/^\d{4}-\d{2}-\d{2}$/', input('tanggal_umum')) ? input('tanggal_umum') : '',
@@ -535,7 +744,19 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 	}
 	$templat = $baris_pencipta(999, ['kewarganegaraan' => 'Indonesia']);
 
-	$opsi_jenis = implode('', array_map(fn ($k, $l) => '<option value="' . $k . '"' . ($k === $v['jenis_ciptaan'] ? ' selected' : '') . '>' . e($l) . '</option>', array_keys(JENIS_CIPTAAN), JENIS_CIPTAAN));
+	$opsi_jenis = '';
+	if (!isset(jenis_ciptaan_daftar()[$v['jenis_ciptaan']])) {
+		$opsi_jenis .= '<option value="' . e($v['jenis_ciptaan']) . '" selected>' . e(nama_jenis_ciptaan($v['jenis_ciptaan'])) . '</option>';
+	}
+	foreach (jenis_ciptaan_atur()['daftar'] as $jenis => $sub) {
+		$opsi = '';
+		foreach ($sub as $k => $d) {
+			if (!empty($d['tampil'])) {
+				$opsi .= '<option value="' . e((string) $k) . '"' . ((string) $k === $v['jenis_ciptaan'] ? ' selected' : '') . '>' . e($d['nama']) . '</option>';
+			}
+		}
+		$opsi_jenis .= $opsi === '' ? '' : '<optgroup label="' . e($jenis) . '">' . $opsi . '</optgroup>';
+	}
 	$lain = (bool) $pemegang;
 	$pm = $pemegang + ['nama' => '', 'jenis' => 'perorangan', 'kewarganegaraan' => 'Indonesia', 'alamat' => '', 'kode_pos' => '', 'email' => '', 'hp' => ''];
 	$daftar_galat = $galat ? '<ul class="pesan pesan--galat" role="alert">' . implode('', array_map(fn ($g) => '<li>' . e($g) . '</li>', $galat)) . '</ul>' : '';
@@ -565,6 +786,7 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 		<fieldset><legend>Data ciptaan</legend>
 			<label for="jenis_ciptaan">Jenis ciptaan *</label>
 			<select id="jenis_ciptaan" name="jenis_ciptaan">' . $opsi_jenis . '</select>
+			<span class="catatan">Pilih sub-jenis yang paling sesuai; daftar dikelompokkan menurut jenis ciptaan DJKI.</span>
 			<label for="judul">Judul ciptaan *</label>
 			<input id="judul" name="judul" required maxlength="255" value="' . e($v['judul']) . '">
 			<label for="uraian">Uraian singkat ciptaan * <span class="catatan">(isi pokok, tujuan, atau gambaran karya)</span></label>
@@ -690,7 +912,7 @@ function data_hki(array $h): string
 {
 	$out = '<dl class="data-ringkas">
 		<div><dt>No. permohonan</dt><dd>' . e(no_hki($h)) . '</dd></div>
-		<div><dt>Jenis ciptaan</dt><dd>' . e(JENIS_CIPTAAN[$h['jenis_ciptaan']] ?? $h['jenis_ciptaan']) . '</dd></div>
+		<div><dt>Jenis ciptaan</dt><dd>' . e(nama_jenis_ciptaan($h['jenis_ciptaan'])) . '</dd></div>
 		<div><dt>Diumumkan</dt><dd>' . e($h['tanggal_umum'] ? date('d-m-Y', strtotime($h['tanggal_umum'])) : '-') . ($h['tempat_umum'] ? ', ' . e($h['tempat_umum']) : '') . '</dd></div>
 		<div><dt>Biaya</dt><dd>' . ((int) $h['biaya'] ? rupiah($h['biaya']) . ' <span class="catatan">· ' . e(label_biaya_hki($h)) . '</span>' : e(($h['jenis_biaya'] ?? '') === 'manual' ? 'Dibebaskan admin' : 'Termasuk Paket Pustaka')) . '</dd></div>'
 		. ($h['tautan_contoh'] ? '<div><dt>Tautan contoh</dt><dd><a href="' . e($h['tautan_contoh']) . '" target="_blank" rel="noopener">' . e($h['tautan_contoh']) . '</a></dd></div>' : '')
@@ -856,9 +1078,9 @@ function admin_hki(bool $post): void
 	}
 	$baris = '';
 	foreach ($daftar as $h) {
-		$baris .= '<tr><td><a href="' . e(url('/admin/hki/' . $h['id'])) . '"><strong>' . e($h['judul']) . '</strong></a><br><span class="catatan">' . e(no_hki($h)) . ' · ' . e(JENIS_CIPTAAN[$h['jenis_ciptaan']] ?? '') . '</span></td><td>' . e($h['nama']) . '</td><td>' . ($h['pengajuan_id'] ? 'Buku' : 'HKI saja') . ' · ' . rupiah($h['biaya']) . '<br><span class="catatan">' . e(label_biaya_hki($h)) . '</span></td><td>' . label_hki($h['status']) . '</td><td class="angka">' . e(tanggal($h['diubah'])) . '</td></tr>';
+		$baris .= '<tr><td><a href="' . e(url('/admin/hki/' . $h['id'])) . '"><strong>' . e($h['judul']) . '</strong></a><br><span class="catatan">' . e(no_hki($h)) . ' · ' . e(nama_jenis_ciptaan($h['jenis_ciptaan'])) . '</span></td><td>' . e($h['nama']) . '</td><td>' . ($h['pengajuan_id'] ? 'Buku' : 'HKI saja') . ' · ' . rupiah($h['biaya']) . '<br><span class="catatan">' . e(label_biaya_hki($h)) . '</span></td><td>' . label_hki($h['status']) . '</td><td class="angka">' . e(tanggal($h['diubah'])) . '</td></tr>';
 	}
-	$isi = '<section class="panel"><h1>Pengajuan HKI</h1>
+	$isi = '<section class="panel"><div class="judul-aksi"><h1>Pengajuan HKI</h1><a class="tombol tombol--kedua tombol--kecil" href="' . e(url('/admin/hki/jenis')) . '">' . ikon('atur') . ' Jenis ciptaan</a></div>
 	<div class="kotak-status-grid">' . $kotak . '</div>
 	<form method="get" class="filter filter--admin"><label class="filter__isian"><span class="tersembunyi">Status</span><select name="status">' . $opsi . '</select></label><label class="filter__isian"><span class="tersembunyi">Cari</span><input type="search" name="cari" placeholder="Judul atau nama pemohon" value="' . e($cari) . '"></label><div class="filter__tombol"><button class="tombol" type="submit">Tampilkan</button></div></form>
 	' . ($baris ? '<div class="tabel-wadah"><table class="tabel"><thead><tr><th>Judul</th><th>Pemohon</th><th>Jalur</th><th>Status</th><th>Diperbarui</th></tr></thead><tbody>' . $baris . '</tbody></table></div>' : '<p class="catatan">Tidak ada permohonan HKI.</p>') . '
@@ -884,10 +1106,124 @@ function kelola_kode_hki(): string
 	</form></section>';
 }
 
+/** Admin: atur daftar jenis ciptaan yang muncul di formulir HKI (tampilkan/sembunyikan, tambah, hapus). */
+function admin_jenis_ciptaan(bool $post): void
+{
+	wajib_masuk('admin');
+	$atur = jenis_ciptaan_atur();
+	if ($post) {
+		$aksi = $_POST['aksi'] ?? '';
+		if (isset($_POST['hapus'])) {
+			$k = (string) $_POST['hapus'];
+			foreach ($atur['daftar'] as $jenis => $sub) {
+				if (isset($sub[$k])) {
+					$atur['arsip'][$k] = $sub[$k]['nama'] . ' (' . $jenis . ')';
+					pesan('"' . $sub[$k]['nama'] . '" dihapus dari daftar. Permohonan lama yang memakainya tetap terbaca.');
+					unset($atur['daftar'][$jenis][$k]);
+					if (!$atur['daftar'][$jenis]) {
+						unset($atur['daftar'][$jenis]);
+					}
+					break;
+				}
+			}
+			simpan_jenis_ciptaan($atur);
+		} elseif ($aksi === 'simpan') {
+			$tampil = array_flip(array_map('strval', (array) ($_POST['tampil'] ?? [])));
+			foreach ($atur['daftar'] as $jenis => $sub) {
+				foreach ($sub as $k => $d) {
+					$atur['daftar'][$jenis][$k]['tampil'] = isset($tampil[(string) $k]);
+				}
+			}
+			simpan_jenis_ciptaan($atur);
+			pesan('Daftar jenis ciptaan disimpan.');
+		} elseif ($aksi === 'tambah') {
+			$nama = trim(preg_replace('/\s+/', ' ', mb_substr(input('nama'), 0, 100)));
+			$jenis = trim(preg_replace('/\s+/', ' ', mb_substr(input('jenis_baru'), 0, 80)));
+			if ($jenis === '') {
+				$jenis = input('jenis');
+				if (!isset($atur['daftar'][$jenis])) {
+					$jenis = '';
+				}
+			}
+			if ($nama === '' || $jenis === '') {
+				pesan('Isi nama sub-jenis dan pilih (atau tulis) jenis ciptaannya.', 'galat');
+			} elseif (in_array(mb_strtolower($nama), array_map(fn ($d) => mb_strtolower($d['nama']), $atur['daftar'][$jenis] ?? []), true)) {
+				pesan('"' . $nama . '" sudah ada di jenis ' . $jenis . '.', 'galat');
+			} else {
+				$dasar = substr(trim(preg_replace('/[^a-z0-9]+/', '_', strtolower($nama)), '_'), 0, 24) ?: 'jenis';
+				if (ctype_digit($dasar)) {
+					$dasar = 'j_' . $dasar;
+				}
+				$terpakai = array_flip(array_merge(array_keys(jenis_ciptaan_daftar(true)), array_keys($atur['arsip']), array_keys(JENIS_CIPTAAN_LAMA), array_column(semua('SELECT DISTINCT jenis_ciptaan FROM hki'), 'jenis_ciptaan')));
+				$k = $dasar;
+				for ($i = 2; isset($terpakai[$k]); $i++) {
+					$k = $dasar . '_' . $i;
+				}
+				$atur['daftar'][$jenis][$k] = ['nama' => $nama, 'tampil' => true];
+				simpan_jenis_ciptaan($atur);
+				pesan('"' . $nama . '" ditambahkan ke jenis ' . $jenis . '.');
+			}
+		} elseif ($aksi === 'pulihkan') {
+			foreach (jenis_ciptaan_daftar(true) as $k => [$jenis, $nama]) {
+				$atur['arsip'][$k] = $nama . ' (' . $jenis . ')';
+			}
+			simpan_pengaturan('hki_jenis_ciptaan', '');
+			$baku = jenis_ciptaan_atur(true);
+			$baku['arsip'] = array_diff_key($atur['arsip'], jenis_ciptaan_daftar(true));
+			simpan_jenis_ciptaan($baku);
+			pesan('Daftar dikembalikan ke daftar bawaan DJKI.');
+		}
+		arahkan('/admin/hki/jenis');
+	}
+	$dipakai = [];
+	foreach (semua("SELECT jenis_ciptaan, COUNT(*) AS n FROM hki WHERE status <> 'DRAF' GROUP BY jenis_ciptaan") as $r) {
+		$dipakai[$r['jenis_ciptaan']] = (int) $r['n'];
+	}
+	$total = count(jenis_ciptaan_daftar(true));
+	$aktif = count(jenis_ciptaan_daftar());
+	$kartu = '';
+	$opsi_jenis = '';
+	foreach ($atur['daftar'] as $jenis => $sub) {
+		$opsi_jenis .= '<option value="' . e($jenis) . '">' . e($jenis) . '</option>';
+		$baris = '';
+		foreach ($sub as $k => $d) {
+			$k = (string) $k;
+			$n = $dipakai[$k] ?? 0;
+			$baris .= '<li class="jenis-hki__baris"><label><input type="checkbox" name="tampil[]" value="' . e($k) . '"' . (!empty($d['tampil']) ? ' checked' : '') . '> <span>' . e($d['nama']) . '</span>' . ($n ? ' <span class="catatan">· ' . $n . ' permohonan</span>' : '') . '</label>'
+				. '<button type="submit" name="hapus" value="' . e($k) . '" class="ikon-tombol ikon-tombol--hapus" title="Hapus ' . e($d['nama']) . '" aria-label="Hapus ' . e($d['nama']) . '" formnovalidate onclick="return confirm(\'Hapus ' . e(addslashes($d['nama'])) . ' dari daftar?\')">' . ikon('hapus') . '</button></li>';
+		}
+		$kartu .= '<div class="kartu-atur jenis-hki"><h3>' . e($jenis) . ' <span class="catatan">(' . count(array_filter($sub, fn ($d) => !empty($d['tampil']))) . '/' . count($sub) . ' tampil)</span></h3>'
+			. '<p class="jenis-hki__semua"><button type="button" class="tautan-tombol" data-centang="1">Tampilkan semua</button> · <button type="button" class="tautan-tombol" data-centang="0">Sembunyikan semua</button></p>'
+			. '<ul class="jenis-hki__daftar">' . $baris . '</ul></div>';
+	}
+	$isi = '<section class="panel">
+	<p><a href="' . e(url('/admin/hki')) . '">← Pengajuan HKI</a></p>
+	<h1>Jenis ciptaan HKI</h1>
+	<p class="catatan">Pilihan yang dicentang muncul di kotak <strong>Jenis ciptaan</strong> pada formulir Ajukan HKI. Hapus centang untuk menyembunyikan sementara, atau tekan ikon tong sampah untuk menghapus. Permohonan lama tetap menampilkan jenis ciptaannya walau pilihannya disembunyikan atau dihapus. ' . $aktif . ' dari ' . $total . ' pilihan sedang tampil.</p>
+	<form method="post" class="formulir-atur" data-ubah>' . csrf_field() . '<input type="hidden" name="aksi" value="simpan">
+		<div class="kisi-atur kisi-atur--2">' . ($kartu ?: '<p class="catatan">Daftar kosong. Tambahkan jenis ciptaan di bawah.</p>') . '</div>
+		<div class="bilah-simpan"><span>Ada perubahan yang belum disimpan.</span><button type="submit" class="tombol tombol--kecil">Simpan</button></div>
+	</form>
+	</section>
+	<section class="panel" id="tambah-jenis"><h2>Tambah pilihan</h2>
+	<form method="post" class="formulir">' . csrf_field() . '<input type="hidden" name="aksi" value="tambah">
+		<label for="nama">Nama sub-jenis ciptaan *</label>
+		<input id="nama" name="nama" required maxlength="100" placeholder="mis. Buku Cerita Anak">
+		<div class="kolom-2"><div><label for="jenis">Masuk ke jenis</label><select id="jenis" name="jenis">' . $opsi_jenis . '</select></div>
+		<div><label for="jenis_baru">atau jenis baru</label><input id="jenis_baru" name="jenis_baru" maxlength="80" placeholder="Kosongkan bila memakai jenis yang ada"></div></div>
+		<button type="submit" class="tombol">' . ikon('tambah') . ' Tambahkan</button>
+	</form>
+	<form method="post" class="jenis-hki__pulih">' . csrf_field() . '<input type="hidden" name="aksi" value="pulihkan"><button type="submit" class="tautan-tombol" onclick="return confirm(\'Kembalikan daftar ke bawaan DJKI? Pilihan tambahan akan hilang dari formulir.\')">Kembalikan ke daftar bawaan DJKI</button></form>
+	</section>
+	<script>document.querySelectorAll("form[data-ubah]").forEach(function(f){var t=function(){f.classList.add("berubah")};f.addEventListener("input",t);f.addEventListener("change",t);});
+	document.querySelectorAll("[data-centang]").forEach(function(b){b.addEventListener("click",function(){var on=b.dataset.centang==="1";b.closest(".jenis-hki").querySelectorAll("input[type=checkbox]").forEach(function(c){c.checked=on;});b.closest("form").classList.add("berubah");});});</script>';
+	tampil('Jenis ciptaan HKI', $isi, ['panel' => menu_admin('/admin/hki')]);
+}
+
 /** Teks siap salin untuk mengisi formulir e-Hak Cipta DJKI. */
 function teks_djki(array $h): string
 {
-	$t = "Jenis ciptaan: " . (JENIS_CIPTAAN[$h['jenis_ciptaan']] ?? $h['jenis_ciptaan']) . "\nJudul: {$h['judul']}\nUraian: {$h['uraian']}\n"
+	$t = "Jenis ciptaan: " . (jenis_ciptaan_daftar()[$h['jenis_ciptaan']][0] ?? nama_jenis_ciptaan($h['jenis_ciptaan'])) . (isset(jenis_ciptaan_daftar()[$h['jenis_ciptaan']]) ? "\nSub-jenis ciptaan: " . nama_jenis_ciptaan($h['jenis_ciptaan'], false) : '') . "\nJudul: {$h['judul']}\nUraian: {$h['uraian']}\n"
 		. 'Tanggal diumumkan: ' . ($h['tanggal_umum'] ? date('d-m-Y', strtotime($h['tanggal_umum'])) : '-') . "\nTempat diumumkan: {$h['tempat_umum']}\n";
 	foreach (pencipta_hki($h) as $i => $p) {
 		$t .= "\nPencipta " . ($i + 1) . "\nNama: {$p['nama']}\nNIK: {$p['nik']}\nKewarganegaraan: {$p['kewarganegaraan']}\nAlamat: {$p['alamat']}\nKode pos: {$p['kode_pos']}\nEmail: {$p['email']}\nHP: {$p['hp']}\n";
