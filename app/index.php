@@ -68,6 +68,7 @@ $rute = [
 	'#^/akun/hki/(\d+)/ubah$#'              => 'hki_ubah',
 	'#^/hki/berkas/(\d+)$#'                 => 'unduh_berkas_hki',
 	'#^/admin/hki$#'                        => 'admin_hki',
+	'#^/admin/hki/jenis$#'                  => 'admin_jenis_ciptaan',
 	'#^/admin/hki/(\d+)$#'                  => 'admin_hki_detail',
 	'#^/notifikasi$#'                       => 'halaman_notifikasi',
 	'#^/notifikasi/jumlah$#'                => 'notifikasi_jumlah',
