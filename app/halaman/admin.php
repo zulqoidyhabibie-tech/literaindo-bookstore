@@ -69,6 +69,28 @@ function admin_pengajuan(bool $post): void
 	tampil('Pengajuan', $isi, ['panel' => menu_admin('/admin/pengajuan')]);
 }
 
+/** Tahap sebelumnya yang bisa dipilih admin untuk mengembalikan pengajuan buku (hanya setelah biaya awal diterima). */
+function tahap_mundur_buku(array $p): array
+{
+	$opsi = [
+		'PERLU_REVISI' => ['Perlu revisi', 'Penulis mengganti naskah atau berkas, lalu mengirim ulang.'],
+		'DITINJAU' => ['Redaksi', 'Ditinjau ulang; tagihan pelunasan bisa ditetapkan ulang.'],
+		'PROSES_ISBN' => ['Proses ISBN', 'Nomor ISBN diisi ulang.'],
+		'LUNAS' => ['Lunas, antre cetak', 'Cetak dan kirim ulang; resi diisi lagi.'],
+	];
+	$tujuan = [
+		'PERLU_REVISI' => ['DITINJAU'],
+		'PROSES_ISBN' => ['PERLU_REVISI', 'DITINJAU'],
+		'MENUNGGU_BAYAR_2' => ['PERLU_REVISI', 'DITINJAU', 'PROSES_ISBN'],
+		'LUNAS' => ['PERLU_REVISI', 'DITINJAU', 'PROSES_ISBN'],
+		'SELESAI' => ['PERLU_REVISI', 'DITINJAU', 'PROSES_ISBN', 'LUNAS'],
+	][$p['status']] ?? [];
+	if ((int) $p['tagihan_2'] <= 0) {
+		$tujuan = array_diff($tujuan, ['LUNAS']); // tanpa pelunasan (mis. Paket Digital) tidak ada tahap cetak
+	}
+	return array_intersect_key($opsi, array_flip($tujuan));
+}
+
 function admin_pengajuan_detail(bool $post, string $id): void
 {
 	$admin = wajib_masuk('admin');
@@ -139,7 +161,11 @@ function admin_pengajuan_detail(bool $post, string $id): void
 				if ($p['buku_id'] && $harga_jual > 0) {
 					q('UPDATE buku SET harga_cetak = ? WHERE id = ?', [$harga_jual, $p['buku_id']]);
 				}
-				if ($s === 'DITINJAU') {
+				if ($s === 'DITINJAU' && $p['buku_id']) {
+					// Pengajuan yang dikembalikan ke redaksi: halaman buku yang sudah ada tetap dipakai.
+					ubah_status($p, 'PROSES_ISBN', 'Tagihan pelunasan ' . rupiah($tagihan) . ' untuk ' . $jumlah . ' eksemplar ditetapkan ulang.');
+					pesan('Tagihan ditetapkan ulang. Halaman buku yang sudah ada tetap dipakai.');
+				} elseif ($s === 'DITINJAU') {
 					$bid = buat_buku_dari_pengajuan(satu('SELECT * FROM pengajuan WHERE id = ?', [$pid]), input('slug'), (int) preg_replace('/\D/', '', input('harga_cetak')));
 					q('UPDATE pengajuan SET buku_id = ? WHERE id = ?', [$bid, $pid]);
 					ubah_status($p, 'PROSES_ISBN', 'Tagihan pelunasan ' . rupiah($tagihan) . ' untuk ' . $jumlah . ' eksemplar ditetapkan. Halaman buku dibuat di katalog.');
@@ -163,7 +189,12 @@ function admin_pengajuan_detail(bool $post, string $id): void
 						? ['', $isbn, $p['buku_id']]
 						: [$isbn, input('eisbn'), $p['buku_id']]);
 				}
-				if ((int) $p['tagihan_2'] <= 0) {
+				$sudah_lunas = satu("SELECT id FROM pembayaran WHERE pengajuan_id = ? AND tahap = 2 AND status = 'diterima' LIMIT 1", [$pid]);
+				if ((int) $p['tagihan_2'] > 0 && $sudah_lunas) {
+					// Dikembalikan ke Proses ISBN setelah pelunasan diterima: tidak ditagih dua kali.
+					ubah_status($p, 'LUNAS', 'ISBN terbit: ' . $isbn . '. Pelunasan sudah diterima sebelumnya.');
+					pesan('ISBN tersimpan. Pelunasan sudah diterima sebelumnya, jadi pengajuan kembali ke antre cetak.');
+				} elseif ((int) $p['tagihan_2'] <= 0) {
 					ubah_status($p, 'SELESAI', 'ISBN terbit: ' . $isbn . '. Tidak ada pelunasan; penerbitan selesai.');
 					pesan('ISBN tersimpan. Tidak ada pelunasan, pengajuan selesai. Unggah file e-book di Katalog bila akan dijual.');
 				} else {
@@ -174,6 +205,17 @@ function admin_pengajuan_detail(bool $post, string $id): void
 				q('UPDATE pengajuan SET resi = ? WHERE id = ?', [input('resi'), $pid]);
 				ubah_status($p, 'SELESAI', input('resi') ? 'Nomor resi: ' . input('resi') : null);
 				pesan('Pengajuan ditandai selesai.');
+			} elseif ($aksi === 'mundur') {
+				$tujuan = (string) ($_POST['tahap_tujuan'] ?? '');
+				$alasan = mb_substr(input('alasan_mundur'), 0, 2000);
+				if (!isset(tahap_mundur_buku($p)[$tujuan])) {
+					throw new RuntimeException('Pilih tahap tujuan yang tersedia.');
+				}
+				if ($alasan === '') {
+					throw new RuntimeException('Tulis alasannya agar penulis tahu apa yang perlu diperbaiki.');
+				}
+				ubah_status($p, $tujuan, 'Dikembalikan admin dari tahap "' . STATUS[$s][0] . '". Alasan: ' . $alasan);
+				pesan('Pengajuan dikembalikan ke tahap "' . STATUS[$tujuan][0] . '". Penulis sudah diberi tahu.');
 			} elseif ($aksi === 'tolak' && !in_array($s, ['SELESAI', 'DITOLAK'], true)) {
 				if ($catatan === '') {
 					throw new RuntimeException('Tulis alasan penolakan pengajuan.');
@@ -192,7 +234,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 	$biaya_awal = (int) pengaturan('biaya_awal', '250000');
 	$form = fn (string $aksi, string $isi, string $tombol, string $kelas = 'tombol') => '<form method="post" class="formulir">' . csrf_field() . '<input type="hidden" name="aksi" value="' . $aksi . '">' . $isi . '<button type="submit" class="' . $kelas . '">' . $tombol . '</button></form>';
 
-	$form_tagihan = function (bool $buat_buku) use ($p, $form, $buku, $biaya_awal) {
+	$form_tagihan = function (bool $buat_buku, string $tombol = '') use ($p, $form, $buku, $biaya_awal) {
 		$spek = '';
 		$nilai_spek = [];
 		foreach (PILIHAN_CETAK as $k => [$judul, $opsi]) {
@@ -281,7 +323,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 		<p class="catatan">Selisih spesifikasi muncul bila harga cetak per buku lebih mahal dari buku standar paket (A5, ' . batas_halaman_paket() . ' halaman, HVS hitam putih, soft cover) yaitu ' . rupiah($data['per_buku_std']) . ' per buku. Nominal pelunasan dan rinciannya terisi otomatis. Periksa, ubah bila perlu, lalu simpan untuk mengesahkan.</p></div>
 		<script type="application/json" id="data-harga">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>
 		<script src="' . e(url('/assets/js/taksiran.js')) . '?v=7" defer></script>';
-		return $form('tagihan', $isi, $buat_buku ? 'Tetapkan Tagihan &amp; Buat Halaman Buku' : 'Perbarui Tagihan');
+		return $form('tagihan', $isi, $tombol !== '' ? $tombol : ($buat_buku ? 'Tetapkan Tagihan &amp; Buat Halaman Buku' : 'Perbarui Tagihan'));
 	};
 	$catatan_input = fn (string $label, string $id) => '<label for="' . $id . '">' . $label . '</label><textarea id="' . $id . '" name="catatan" rows="3"></textarea>';
 
@@ -297,7 +339,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 		'VERIFIKASI_BAYAR_1', 'VERIFIKASI_BAYAR_2' => '<p>Bukti bayar sedang menunggu verifikasi oleh <strong>bagian keuangan</strong> di <a href="' . e(url('/keuangan')) . '">Panel Keuangan</a>.</p>' . $bukti($p['status'] === 'VERIFIKASI_BAYAR_1' ? 1 : 2)
 			. '<details><summary>Verifikasi sendiri sebagai admin</summary><p class="catatan">Gunakan hanya jika bagian keuangan berhalangan. Cocokkan dengan mutasi rekening/QRIS sebelum menerima.</p><div class="aksi-baris">' . $form('terima_bayar', '', 'Terima Pembayaran')
 			. '<details><summary>Tolak bukti bayar</summary>' . $form('tolak_bayar', $catatan_input('Alasan (dikirim ke penulis)', 'c-tolak-bayar'), 'Tolak Bukti', 'tombol tombol--bahaya') . '</details></div></details>',
-		'DITINJAU' => '<h3>Setelah naskah siap: tetapkan tagihan pelunasan</h3><p class="catatan">Halaman buku akan dibuat di katalog (Segera Terbit) agar linknya bisa dipakai untuk pengajuan ISBN. Penulis membayar pelunasan setelah ISBN terbit.</p>' . $form_tagihan(true)
+		'DITINJAU' => '<h3>Setelah naskah siap: tetapkan tagihan pelunasan</h3><p class="catatan">' . ($buku ? 'Halaman buku sudah ada di katalog dan tetap dipakai: <a href="' . e(url(buku_url($buku))) . '" target="_blank">' . e(url_absolut(buku_url($buku))) . '</a>.' : 'Halaman buku akan dibuat di katalog (Segera Terbit) agar linknya bisa dipakai untuk pengajuan ISBN.') . ' Penulis membayar pelunasan setelah ISBN terbit.</p>' . $form_tagihan(!$buku, $buku ? 'Tetapkan Tagihan &amp; Lanjut ke Proses ISBN' : '')
 			. '<details><summary>Minta revisi ke penulis</summary>' . $form('revisi', $catatan_input('Catatan revisi', 'c-revisi'), 'Kirim Permintaan Revisi', 'tombol tombol--kedua') . '</details>',
 		'PERLU_REVISI' => '<p>Menunggu penulis mengirim naskah revisi.</p>',
 		'PROSES_ISBN' => ($buku ? '<p>Link untuk Perpusnas: <a href="' . e(url(buku_url($buku))) . '" target="_blank">' . e(url_absolut(buku_url($buku))) . '</a> · <a href="' . e(url('/admin/buku/' . $buku['id'])) . '">ubah data buku</a></p>' : '')
@@ -353,6 +395,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 			<details><summary>Naskah ber-watermark (arsip, tidak wajib)</summary><label for="naskah_watermark">Naskah ber-watermark <span class="catatan">(PDF, maks. 30 MB)</span></label><input type="file" id="naskah_watermark" name="naskah_watermark" accept=".pdf"></details>
 			<button type="submit" class="tombol">Simpan Berkas</button></form></details></div>';
 
+	$aksi .= form_mundur(tahap_mundur_buku($p), 'penulis');
 	if (!in_array($p['status'], ['SELESAI', 'DITOLAK'], true)) {
 		$aksi .= '<details class="bahaya"><summary>Tolak pengajuan</summary>' . $form('tolak', $catatan_input('Alasan penolakan (dikirim ke penulis)', 'c-tolak'), 'Tolak Pengajuan', 'tombol tombol--bahaya') . '</details>';
 	}

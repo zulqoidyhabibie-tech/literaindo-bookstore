@@ -159,11 +159,11 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 					catat($id, (int) $u['id'], 'Pengajuan dibuat.', true);
 				}
 				$baru_naskah = simpan_unggahan('naskah', 'naskah', $id);
-				simpan_unggahan('pernyataan', 'pernyataan', $id);
-				simpan_unggahan('sampul', 'sampul', $id);
+				$baru_lain = simpan_unggahan('pernyataan', 'pernyataan', $id);
+				$baru_lain = simpan_unggahan('sampul', 'sampul', $id) ?: $baru_lain;
 				$tambahan = JENIS_KARYA[$v['jenis_karya']][1];
 				if ($tambahan) {
-					simpan_unggahan($tambahan, $tambahan, $id);
+					$baru_lain = simpan_unggahan($tambahan, $tambahan, $id) ?: $baru_lain;
 				}
 				db()->commit();
 			} catch (RuntimeException $ex) {
@@ -188,8 +188,8 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 			if ($tambahan && !berkas_terakhir($id, $tambahan)) {
 				$galat[] = 'Unggah ' . mb_strtolower(JENIS_BERKAS[$tambahan][0]) . ' (wajib untuk ' . mb_strtolower(JENIS_KARYA[$v['jenis_karya']][0]) . ').';
 			}
-			if ($revisi && empty($baru_naskah)) {
-				$galat[] = 'Unggah naskah hasil revisi sebelum mengirim ulang.';
+			if ($revisi && empty($baru_naskah) && empty($baru_lain)) {
+				$galat[] = 'Unggah naskah hasil revisi atau berkas yang diminta redaksi sebelum mengirim ulang.';
 			}
 			if (!$galat) {
 				if ($revisi) {
@@ -232,7 +232,7 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 
 	$isi = '<section class="panel">
 	<h1>' . e($judul) . '</h1>
-	' . ($revisi ? '<p class="pesan pesan--info">Perbaiki data bila perlu, lalu unggah <strong>naskah hasil revisi</strong> dan tekan Kirim Revisi.</p>' : '<p class="catatan">Isi data buku dan unggah berkasnya. Anda bisa menyimpan draf dan melanjutkannya nanti. Setelah dikirim, Anda akan diminta membayar biaya awal ' . rupiah(pengaturan('biaya_awal', '250000')) . '.</p>') . '
+	' . ($revisi ? '<p class="pesan pesan--info">Perbaiki data bila perlu, lalu unggah <strong>naskah hasil revisi atau berkas yang diminta redaksi</strong> (lihat catatannya di Riwayat) dan tekan Kirim Revisi. Berkas yang tidak diganti tetap dipakai.</p>' : '<p class="catatan">Isi data buku dan unggah berkasnya. Anda bisa menyimpan draf dan melanjutkannya nanti. Setelah dikirim, Anda akan diminta membayar biaya awal ' . rupiah(pengaturan('biaya_awal', '250000')) . '.</p>') . '
 	' . $daftar_galat . '
 	<form method="post" enctype="multipart/form-data" class="formulir formulir--lebar">' . csrf_field() . '
 		<fieldset><legend>Jenis ISBN yang diajukan *</legend>
@@ -276,7 +276,7 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 		</fieldset>
 		<fieldset><legend>Berkas</legend>
 			' . $berkas_ada . '
-			<label for="naskah">' . ($revisi ? 'Naskah hasil revisi *' : 'Naskah *') . ' <span class="catatan">(PDF/DOC/DOCX, maks. 30 MB)</span></label>
+			<label for="naskah">' . ($revisi ? 'Naskah hasil revisi' : 'Naskah *') . ' <span class="catatan">(PDF/DOC/DOCX, maks. 30 MB)</span></label>
 			<input type="file" id="naskah" name="naskah" accept=".pdf,.doc,.docx">
 			<label for="pernyataan">Surat pernyataan keaslian naskah * <span class="catatan">(PDF/JPG/PNG, maks. 5 MB)</span></label>
 			<p class="contoh-unduh">' . ikon('unduh') . '<span>Belum punya suratnya? Unduh contoh: <a href="' . e(url('/assets/unduh/surat-pernyataan-keaslian-naskah.docx')) . '" download>Word (bisa diisi)</a> · <a href="' . e(url('/assets/unduh/surat-pernyataan-keaslian-naskah.pdf')) . '" download>PDF (untuk dicetak)</a>. Format resmi Perpusnas. Isi data Anda, tanda tangani kolom <strong>Penulis</strong> di atas meterai Rp10.000 (setiap penulis menandatangani), lalu pindai/foto dan unggah di sini. Kolom Penanggung jawab Penerbit akan ditandatangani oleh ' . e($GLOBALS['SITUS']['nama']) . '.</span></p>
