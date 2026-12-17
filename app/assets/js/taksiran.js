@@ -11,7 +11,7 @@
 	var angka = function (el) { return parseInt(String(el.value).replace(/\D/g, ''), 10) || 0; };
 	var gram = $('[data-gramasi]'), hal = $('[data-halaman]'), halFinal = $('[data-halaman-final]');
 	var perBuku = $('[data-per-buku]'), jumlah = $('[data-jumlah]'), tagihan = $('[data-tagihan]'), rincian = $('[data-rincian]'), potong = $('[data-potong]');
-	var paketSel = $('[data-paket]'), hargaJual = $('[data-harga-jual]'), rumusJual = $('[data-rumus-jual]');
+	var paketSel = $('[data-paket]'), hargaJual = $('[data-harga-jual]'), royaltiEl = $('[data-royalti]'), rumusJual = $('[data-rumus-jual]');
 	var taksir = 0, jual = 0;
 	var ratus = function (n) { return Math.round(n / 100) * 100; };
 
@@ -86,13 +86,22 @@
 
 	function tulisP(k, v) { var el = akar.querySelector('[data-p="' + k + '"]'); if (el) el.textContent = v; }
 
-	// Harga jual katalog = harga cetak per buku + margin jual, dibulatkan ke atas.
+	// Harga jual katalog: harga cetak per buku (dasar) + royalti penulis + bagian penerbit.
+	// Royalti dan bagian penerbit dihitung sebagai persen dari harga jual, seperti di kontrak.
 	function hitungJual(pb) {
 		if (!hargaJual) return;
-		var m = D.margin_jual || 0, b = D.bulat_jual || 1000;
-		var mentah = pb * (100 + m) / 100, hasil = pb ? Math.ceil(Math.round(mentah) / b) * b : 0;
-		if (rumusJual) rumusJual.textContent = pb ? 'Rumus: ' + rp(pb) + ' + ' + m + '% = ' + rp(mentah) + ', dibulatkan ke atas ' + rp(b) + ' → ' + rp(hasil) + '.' : '';
-		otomatis(hargaJual, hasil || '');
+		var r = royaltiEl ? Math.max(0, parseInt(royaltiEl.value, 10) || 0) : 0, pn = D.penerbit || 0, b = D.bulat_jual || 1000;
+		var sisa = 100 - r - pn;
+		if (!pb || sisa <= 0) {
+			if (rumusJual) rumusJual.textContent = pb ? 'Royalti + bagian penerbit harus kurang dari 100%.' : '';
+			otomatis(hargaJual, '');
+			return;
+		}
+		var mentah = pb * 100 / sisa, hasil = Math.ceil(Math.round(mentah) / b) * b;
+		var royalti = Math.round(hasil * r / 100), penerbit = hasil - pb - royalti;
+		if (rumusJual) rumusJual.textContent = 'Rumus harga jual: dasar ' + rp(pb) + ' ÷ (100% − royalti ' + r + '% − penerbit ' + pn + '%) = ' + rp(mentah)
+			+ ', dibulatkan ke atas ' + rp(b) + ' → ' + rp(hasil) + '. Per buku terjual: dasar cetak ' + rp(pb) + ' + royalti penulis ' + rp(royalti) + ' + penerbit ' + rp(penerbit) + '.';
+		otomatis(hargaJual, hasil);
 	}
 
 	function hitungTagihan() {
@@ -143,6 +152,7 @@
 		delete perBuku.dataset.manual; delete tagihan.dataset.manual; delete rincian.dataset.manual;
 		isiUang(perBuku, jual || ''); hitungTagihan();
 	});
+	if (royaltiEl) royaltiEl.addEventListener('input', function () { hitungJual(angka(perBuku)); });
 	var pakaiJual = akar.querySelector('[data-pakai-jual]');
 	if (pakaiJual) pakaiJual.addEventListener('click', function () { delete hargaJual.dataset.manual; hitungJual(angka(perBuku)); });
 	hitung();
