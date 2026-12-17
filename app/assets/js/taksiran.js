@@ -116,7 +116,7 @@
 		if (!pb || !eks) return;
 		var total2 = pb * eks, kurang = potong && potong.checked ? D.biaya_awal : 0;
 		otomatis(tagihan, Math.max(0, total2 - kurang));
-		otomatis(rincian, eks + ' eks × ' + rp(pb) + ' = ' + rp(total2) + (kurang ? ' − biaya awal ' + rp(kurang) : ''));
+		otomatis(rincian, eks + ' eks × ' + rp(pb) + ' = ' + rp(total2) + (kurang ? ' − biaya awal ' + rp(kurang) + ' = ' + rp(Math.max(0, total2 - kurang)) : ''));
 	}
 
 	// Kolom yang diketik sendiri tidak ditimpa lagi oleh hitungan otomatis.
