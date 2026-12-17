@@ -157,6 +157,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 				if ($sesudah !== $sebelum) {
 					catat($pid, $aid, 'Spesifikasi cetak disesuaikan redaksi menjadi: ' . $sesudah . '.', true);
 				}
+				q('UPDATE pengajuan SET royalti = ? WHERE id = ?', [max(0, min(90, (int) input('royalti', (string) royalti_penulis()))), $pid]);
 				$harga_jual = (int) preg_replace('/\D/', '', input('harga_cetak'));
 				if ($p['buku_id'] && $harga_jual > 0) {
 					q('UPDATE buku SET harga_cetak = ? WHERE id = ?', [$harga_jual, $p['buku_id']]);
@@ -257,6 +258,8 @@ function admin_pengajuan_detail(bool $post, string $id): void
 		$data['biaya_awal'] = $biaya_awal;
 		$data['paket'] = data_paket();
 		$data['margin'] = $margin;
+		$data['penerbit'] = bagian_penerbit();
+		$data['bulat_jual'] = bulat_jual();
 		$data['per_buku_std'] = per_buku_standar();
 		$paket = isset(PAKET[$p['paket'] ?? '']) ? $p['paket'] : 'aksara'; // pengajuan lama (sebelum ada paket) dianggap Paket Aksara
 		$opsi_paket = '';
@@ -307,7 +310,9 @@ function admin_pengajuan_detail(bool $post, string $id): void
 			<div><label for="tagihan_2">Nominal pelunasan (Rp)</label><input id="tagihan_2" name="tagihan_2" inputmode="numeric" data-rupiah required value="' . e((string) ($p['tagihan_2'] ?: ($paket === 'digital' ? '0' : ''))) . '" data-tagihan' . ($p['tagihan_2'] ? ' data-manual="1"' : '') . '>
 				<label class="centang" data-hanya-tanpa-paket><input type="checkbox" data-potong> Kurangi biaya awal ' . rupiah($biaya_awal) . '</label></div>
 			<div class="lebar-penuh"><label for="rincian_tagihan_2">Rincian untuk penulis</label><textarea id="rincian_tagihan_2" name="rincian_tagihan_2" rows="2" class="isian-tumbuh" placeholder="mis. 5 eks × Rp45.000" data-rincian' . ($p['rincian_tagihan_2'] ? ' data-manual="1"' : '') . '>' . e($p['rincian_tagihan_2']) . '</textarea></div>
-			<div><label for="harga_cetak">Harga jual di katalog (Rp' . ($buat_buku ? ', opsional' : '') . ')</label><input id="harga_cetak" name="harga_cetak" inputmode="numeric" data-rupiah value="' . e((string) (($buku['harga_cetak'] ?? 0) ?: '')) . '"></div>';
+			<div><label for="harga_cetak">Harga jual di katalog (Rp' . ($buat_buku ? ', opsional' : '') . ')</label><input id="harga_cetak" name="harga_cetak" inputmode="numeric" data-rupiah data-harga-jual value="' . e((string) (($buku['harga_cetak'] ?? 0) ?: '')) . '"' . (($buku['harga_cetak'] ?? 0) ? ' data-manual="1"' : '') . '><button type="button" class="tautan-tombol" data-pakai-jual>Pakai rumus</button></div>
+			<div><label for="royalti">Royalti penulis (% dari harga jual)</label><input id="royalti" name="royalti" type="number" min="0" max="90" value="' . (int) ($p['royalti'] ?? royalti_penulis()) . '" data-royalti><span class="catatan">Sesuai kontrak penulis dan penerbit. Bagian penerbit ' . bagian_penerbit() . '%.</span></div>
+			<div class="lebar-penuh"><p class="catatan" data-rumus-jual></p></div>';
 		if ($buat_buku) {
 			$isi .= '<div><label for="slug">Link halaman buku</label><input id="slug" name="slug" value="' . e(slugify($p['judul'])) . '" pattern="[a-z0-9-]+"><span class="catatan">bookstore.literaindo.com/buku/<em>link</em>/ — tidak boleh diubah setelah dikirim ke Perpusnas</span></div>';
 		}
@@ -322,7 +327,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 		</table>
 		<p class="catatan">Selisih spesifikasi muncul bila harga cetak per buku lebih mahal dari buku standar paket (A5, ' . batas_halaman_paket() . ' halaman, HVS hitam putih, soft cover) yaitu ' . rupiah($data['per_buku_std']) . ' per buku. Nominal pelunasan dan rinciannya terisi otomatis. Periksa, ubah bila perlu, lalu simpan untuk mengesahkan.</p></div>
 		<script type="application/json" id="data-harga">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>
-		<script src="' . e(url('/assets/js/taksiran.js')) . '?v=7" defer></script>';
+		<script src="' . e(url('/assets/js/taksiran.js')) . '?v=9" defer></script>';
 		return $form('tagihan', $isi, $tombol !== '' ? $tombol : ($buat_buku ? 'Tetapkan Tagihan &amp; Buat Halaman Buku' : 'Perbarui Tagihan'));
 	};
 	$catatan_input = fn (string $label, string $id) => '<label for="' . $id . '">' . $label . '</label><textarea id="' . $id . '" name="catatan" rows="3"></textarea>';
@@ -833,6 +838,9 @@ function admin_pengaturan(bool $post): void
 				}
 				simpan_pengaturan('batas_halaman_paket', (string) max(1, (int) input('batas_halaman_paket', '200')));
 				simpan_pengaturan('margin_cetak', (string) max(0, min(500, (int) input('margin_cetak', '30'))));
+				simpan_pengaturan('royalti_penulis', (string) max(0, min(90, (int) input('royalti_penulis', '10'))));
+				simpan_pengaturan('bagian_penerbit', (string) max(0, min(90, (int) input('bagian_penerbit', '20'))));
+				simpan_pengaturan('bulat_jual', in_array(input('bulat_jual'), ['100', '500', '1000', '5000'], true) ? input('bulat_jual') : '1000');
 			} elseif ($tab === 'hki') {
 				foreach (['harga_hki', 'harga_hki_penulis'] as $k) {
 					if ($uang($k) > 0) {
@@ -886,6 +894,9 @@ function admin_pengaturan(bool $post): void
 			. '</div><div class="kisi-atur">'
 			. $kartu('<label for="batas_halaman_paket">Batas halaman standar</label>', '<input id="batas_halaman_paket" name="batas_halaman_paket" type="number" min="1" value="' . e((string) batas_halaman_paket()) . '">', 'Buku A5, HVS hitam putih, soft cover. Lebih tebal = ada selisih cetak.')
 			. $kartu('<label for="margin_cetak">Margin harga cetak (%)</label>', '<input id="margin_cetak" name="margin_cetak" type="number" min="0" max="500" value="' . e((string) margin_cetak()) . '">', 'Harga cetak per buku = taksiran <a href="' . e(url('/admin/harga')) . '">Harga Cetak</a> + margin.')
+			. $kartu('<label for="royalti_penulis">Royalti penulis bawaan (%)</label>', '<input id="royalti_penulis" name="royalti_penulis" type="number" min="0" max="90" value="' . e((string) royalti_penulis()) . '">', 'Persen dari harga jual. Bisa diubah per buku di form tagihan sesuai kontrak.')
+			. $kartu('<label for="bagian_penerbit">Bagian penerbit (%)</label>', '<input id="bagian_penerbit" name="bagian_penerbit" type="number" min="0" max="90" value="' . e((string) bagian_penerbit()) . '">', 'Persen dari harga jual. Harga jual = harga cetak per buku ÷ (100% − royalti − bagian penerbit).')
+			. $kartu('<label for="bulat_jual">Pembulatan harga jual</label>', '<select id="bulat_jual" name="bulat_jual">' . implode('', array_map(fn ($b) => '<option value="' . $b . '"' . ($b === bulat_jual() ? ' selected' : '') . '>ke atas ' . rupiah($b) . '</option>', [100, 500, 1000, 5000])) . '</select>', 'Mis. Rp106.857 dibulatkan ke atas menjadi Rp107.000.')
 			. '</div>',
 		'hki' => '<div class="kisi-atur">'
 			. $kartu('<label for="harga_hki">Harga umum</label>', $uang_isian('harga_hki', harga_hki()), 'Untuk pemohon yang belum menerbitkan buku di sini.')

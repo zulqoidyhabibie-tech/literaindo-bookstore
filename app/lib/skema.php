@@ -141,6 +141,20 @@ function pastikan_skema(): void
 	if ($versi < 15) {
 		migrasi_jejak_admin();
 	}
+	if ($versi < 16) {
+		migrasi_royalti();
+	}
+}
+
+/** v16 (17 Des 2026): persen royalti penulis per pengajuan, dasar harga jual katalog dan kontrak. */
+function migrasi_royalti(): void
+{
+	try {
+		db()->query('SELECT royalti FROM pengajuan LIMIT 1');
+	} catch (PDOException) {
+		db()->exec('ALTER TABLE pengajuan ADD COLUMN royalti INT NULL');
+	}
+	simpan_pengaturan('versi_skema', '16');
 }
 
 /** v15 (26 Nov 2026): catatan saat admin "masuk sebagai" pengguna lain. */
