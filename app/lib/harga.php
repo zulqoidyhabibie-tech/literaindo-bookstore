@@ -183,6 +183,18 @@ function margin_cetak(): int
 	return (int) pengaturan('margin_cetak', '30');
 }
 
+/** Persen tambahan harga jual katalog di atas harga cetak per buku. */
+function margin_jual(): int
+{
+	return (int) pengaturan('margin_jual', '30');
+}
+
+/** Pembulatan ke atas harga jual katalog (Rp), mis. 1000 → Rp97.240 jadi Rp98.000. */
+function bulat_jual(): int
+{
+	return max(1, (int) pengaturan('bulat_jual', '1000'));
+}
+
 function batas_halaman_paket(): int
 {
 	return (int) pengaturan('batas_halaman_paket', '200');

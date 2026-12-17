@@ -11,7 +11,7 @@
 	var angka = function (el) { return parseInt(String(el.value).replace(/\D/g, ''), 10) || 0; };
 	var gram = $('[data-gramasi]'), hal = $('[data-halaman]'), halFinal = $('[data-halaman-final]');
 	var perBuku = $('[data-per-buku]'), jumlah = $('[data-jumlah]'), tagihan = $('[data-tagihan]'), rincian = $('[data-rincian]'), potong = $('[data-potong]');
-	var paketSel = $('[data-paket]');
+	var paketSel = $('[data-paket]'), hargaJual = $('[data-harga-jual]'), rumusJual = $('[data-rumus-jual]');
 	var taksir = 0, jual = 0;
 	var ratus = function (n) { return Math.round(n / 100) * 100; };
 
@@ -86,8 +86,18 @@
 
 	function tulisP(k, v) { var el = akar.querySelector('[data-p="' + k + '"]'); if (el) el.textContent = v; }
 
+	// Harga jual katalog = harga cetak per buku + margin jual, dibulatkan ke atas.
+	function hitungJual(pb) {
+		if (!hargaJual) return;
+		var m = D.margin_jual || 0, b = D.bulat_jual || 1000;
+		var mentah = pb * (100 + m) / 100, hasil = pb ? Math.ceil(Math.round(mentah) / b) * b : 0;
+		if (rumusJual) rumusJual.textContent = pb ? 'Rumus: ' + rp(pb) + ' + ' + m + '% = ' + rp(mentah) + ', dibulatkan ke atas ' + rp(b) + ' → ' + rp(hasil) + '.' : '';
+		otomatis(hargaJual, hasil || '');
+	}
+
 	function hitungTagihan() {
 		var pb = angka(perBuku), eks = angka(jumlah);
+		hitungJual(pb);
 		var pk = paketSel && D.paket ? D.paket[paketSel.value] : null;
 		var tabel = akar.querySelector('[data-rincian-paket]'), cek = akar.querySelector('[data-hanya-tanpa-paket]');
 		if (tabel) tabel.hidden = !pk;
@@ -120,7 +130,7 @@
 	}
 
 	// Kolom yang diketik sendiri tidak ditimpa lagi oleh hitungan otomatis.
-	[perBuku, tagihan, rincian].forEach(function (el) { if (el) el.addEventListener('input', function () { el.dataset.manual = '1'; }); });
+	[perBuku, tagihan, rincian, hargaJual].forEach(function (el) { if (el) el.addEventListener('input', function () { el.dataset.manual = '1'; }); });
 	hal.addEventListener('input', function () { hal.dataset.manual = '1'; hitung(); });
 	halFinal.addEventListener('input', function () { if (!hal.dataset.manual) { var n = hitungHalaman(halFinal.value); if (n) hal.value = n; } hitung(); });
 	akar.querySelectorAll('[data-spek]').forEach(function (el) { el.addEventListener('change', hitung); });
@@ -133,6 +143,8 @@
 		delete perBuku.dataset.manual; delete tagihan.dataset.manual; delete rincian.dataset.manual;
 		isiUang(perBuku, jual || ''); hitungTagihan();
 	});
+	var pakaiJual = akar.querySelector('[data-pakai-jual]');
+	if (pakaiJual) pakaiJual.addEventListener('click', function () { delete hargaJual.dataset.manual; hitungJual(angka(perBuku)); });
 	hitung();
 	// Kotak rincian memanjang mengikuti isi.
 	function tinggi() { if (rincian && rincian.tagName === 'TEXTAREA') { rincian.style.height = 'auto'; rincian.style.height = rincian.scrollHeight + 2 + 'px'; } }
