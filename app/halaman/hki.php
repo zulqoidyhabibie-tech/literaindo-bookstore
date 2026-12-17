@@ -463,6 +463,22 @@ function ubah_status_hki(array $h, string $baru, ?string $keterangan = null): vo
 	}
 }
 
+/** Tahap sebelumnya yang bisa dipilih admin untuk mengembalikan permohonan (hanya tahap setelah pembayaran). */
+function tahap_mundur_hki(string $s): array
+{
+	$opsi = [
+		'PERLU_PERBAIKAN' => ['Perlu perbaikan', 'Pemohon mengganti data atau berkas, lalu mengirim ulang.'],
+		'DIPERIKSA' => ['Pemeriksaan', 'Admin memeriksa ulang data dan berkas.'],
+		'DIAJUKAN' => ['Diajukan ke DJKI', 'Menunggu sertifikat; admin mengunggah ulang sertifikat.'],
+	];
+	$tujuan = [
+		'PERLU_PERBAIKAN' => ['DIPERIKSA'],
+		'DIAJUKAN' => ['PERLU_PERBAIKAN', 'DIPERIKSA'],
+		'SELESAI' => ['PERLU_PERBAIKAN', 'DIPERIKSA', 'DIAJUKAN'],
+	][$s] ?? [];
+	return array_intersect_key($opsi, array_flip($tujuan));
+}
+
 /** Terima atau tolak bukti bayar layanan HKI (keuangan, cadangan admin). */
 function verifikasi_hki(array $h, bool $terima, string $catatan = ''): void
 {
@@ -917,7 +933,7 @@ function data_hki(array $h): string
 		<div><dt>Biaya</dt><dd>' . ((int) $h['biaya'] ? rupiah($h['biaya']) . ' <span class="catatan">· ' . e(label_biaya_hki($h)) . '</span>' : e(($h['jenis_biaya'] ?? '') === 'manual' ? 'Dibebaskan admin' : 'Termasuk Paket Pustaka')) . '</dd></div>'
 		. ($h['tautan_contoh'] ? '<div><dt>Tautan contoh</dt><dd><a href="' . e($h['tautan_contoh']) . '" target="_blank" rel="noopener">' . e($h['tautan_contoh']) . '</a></dd></div>' : '')
 		. ($h['nomor_permohonan'] ? '<div><dt>No. permohonan DJKI</dt><dd>' . e($h['nomor_permohonan']) . ($h['tanggal_permohonan'] ? ' (' . e(date('d-m-Y', strtotime($h['tanggal_permohonan']))) . ')' : '') . '</dd></div>' : '')
-		. ($h['nomor_pencatatan'] ? '<div><dt>No. pencatatan</dt><dd><strong>' . e($h['nomor_pencatatan']) . '</strong></dd></div>' : '')
+		. ($h['nomor_pencatatan'] && $h['status'] === 'SELESAI' ? '<div><dt>No. pencatatan</dt><dd><strong>' . e($h['nomor_pencatatan']) . '</strong></dd></div>' : '')
 		. '</dl><h3>Uraian</h3><p>' . nl2br(e($h['uraian'])) . '</p><h3>Pencipta</h3>';
 	foreach (pencipta_hki($h) as $i => $p) {
 		$out .= '<p><strong>' . ($i + 1) . '. ' . e($p['nama']) . '</strong><br><span class="catatan">NIK ' . e($p['nik'] ?: '-') . ' · ' . e($p['kewarganegaraan'] ?: 'Indonesia') . ' · ' . e($p['email']) . ' · ' . e($p['hp']) . '<br>' . e($p['alamat']) . ($p['kode_pos'] ? ' ' . e($p['kode_pos']) : '') . '</span></p>';
@@ -1294,6 +1310,17 @@ function admin_hki_detail(bool $post, string $id): void
 					catat_hki($hid, $aid, 'Data sertifikat diperbarui (nomor pencatatan ' . $nomor . ').', true);
 					pesan('Data sertifikat diperbarui.');
 				}
+			} elseif ($aksi === 'mundur') {
+				$tujuan = (string) ($_POST['tahap_tujuan'] ?? '');
+				$alasan = mb_substr(input('alasan_mundur'), 0, 2000);
+				if (!isset(tahap_mundur_hki($s)[$tujuan])) {
+					throw new RuntimeException('Pilih tahap tujuan yang tersedia.');
+				}
+				if ($alasan === '') {
+					throw new RuntimeException('Tulis alasannya agar pemohon tahu apa yang perlu diperbaiki.');
+				}
+				ubah_status_hki($h, $tujuan, 'Dikembalikan admin dari tahap "' . STATUS_HKI[$s][0] . '". Alasan: ' . $alasan);
+				pesan('Permohonan dikembalikan ke tahap "' . STATUS_HKI[$tujuan][0] . '". Pemohon sudah diberi tahu.');
 			} elseif ($aksi === 'tolak' && !in_array($s, ['SELESAI', 'DITOLAK'], true)) {
 				if ($catatan === '') {
 					throw new RuntimeException('Tulis alasan penolakan.');
@@ -1324,11 +1351,10 @@ function admin_hki_detail(bool $post, string $id): void
 			. '<details><summary>Tolak bukti bayar</summary>' . $form('tolak_bayar', $catatan_input('Alasan (dikirim ke pemohon)', 'c-tolak-bayar'), 'Tolak Bukti', 'tombol tombol--bahaya') . '</details></div></details>',
 		'DIPERIKSA' => ($belum_terbit ? '<p class="pesan pesan--info">Buku "' . e($pj['judul']) . '" belum terbit (' . e(STATUS[$pj['status']][0]) . '). Sebaiknya HKI didaftarkan setelah ISBN keluar.</p>' : '')
 			. '<p>Periksa data dan berkas, lalu daftarkan di <a href="https://e-hakcipta.dgip.go.id" target="_blank" rel="noopener">e-hakcipta.dgip.go.id</a>. Setelah terdaftar, isi nomor permohonannya di sini.</p>'
-			. $form('diajukan', '<div class="kolom-2"><div><label for="nomor_permohonan">Nomor permohonan DJKI</label><input id="nomor_permohonan" name="nomor_permohonan" required placeholder="mis. EC00202612345"></div><div><label for="tanggal_permohonan">Tanggal permohonan</label><input type="date" id="tanggal_permohonan" name="tanggal_permohonan" value="' . date('Y-m-d') . '"></div></div>', 'Tandai Sudah Diajukan ke DJKI')
+			. $form('diajukan', '<div class="kolom-2"><div><label for="nomor_permohonan">Nomor permohonan DJKI</label><input id="nomor_permohonan" name="nomor_permohonan" required value="' . e((string) $h['nomor_permohonan']) . '" placeholder="mis. EC00202612345"></div><div><label for="tanggal_permohonan">Tanggal permohonan</label><input type="date" id="tanggal_permohonan" name="tanggal_permohonan" value="' . e($h['tanggal_permohonan'] ? date('Y-m-d', strtotime($h['tanggal_permohonan'])) : date('Y-m-d')) . '"></div></div>', 'Tandai Sudah Diajukan ke DJKI')
 			. '<details><summary>Minta perbaikan ke pemohon</summary>' . $form('perbaikan', $catatan_input('Catatan perbaikan', 'c-perbaikan'), 'Kirim Permintaan Perbaikan', 'tombol tombol--kedua') . '</details>',
 		'PERLU_PERBAIKAN' => '<p>Menunggu pemohon mengirim perbaikan.</p>',
-		'DIAJUKAN' => '<p>Terdaftar di DJKI dengan nomor <strong>' . e($h['nomor_permohonan']) . '</strong>. Setelah sertifikat terbit, unggah di sini.</p>' . $form_sertifikat('Simpan Sertifikat &amp; Selesaikan')
-			. '<details><summary>DJKI meminta perbaikan</summary>' . $form('perbaikan', $catatan_input('Catatan perbaikan untuk pemohon', 'c-perbaikan'), 'Kirim Permintaan Perbaikan', 'tombol tombol--kedua') . '</details>',
+		'DIAJUKAN' => '<p>Terdaftar di DJKI dengan nomor <strong>' . e($h['nomor_permohonan']) . '</strong>. Setelah sertifikat terbit, unggah di sini.</p>' . $form_sertifikat('Simpan Sertifikat &amp; Selesaikan'),
 		'SELESAI' => '<p>Sertifikat terbit. Nomor pencatatan: <strong>' . e($h['nomor_pencatatan']) . '</strong>.</p><details><summary>Ganti file atau nomor sertifikat</summary>' . $form_sertifikat('Perbarui Sertifikat') . '</details>',
 		'DITOLAK' => '<p>Permohonan ditolak.</p>',
 		default => '',
@@ -1337,6 +1363,7 @@ function admin_hki_detail(bool $post, string $id): void
 		$aksi .= '<details><summary>Ubah biaya permohonan ini</summary><p class="catatan">Biaya sekarang <strong>' . rupiah($h['biaya']) . '</strong> (' . e(label_biaya_hki($h)) . '). Perubahan hanya berlaku untuk permohonan ini, dicatat di Riwayat, dan diberitahukan ke pemohon. Isi Rp0 untuk membebaskan biaya.</p>'
 			. $form('ubah_biaya', '<label for="biaya_baru">Biaya baru (Rp)</label><input id="biaya_baru" name="biaya_baru" inputmode="numeric" data-rupiah required value="' . e((string) $h['biaya']) . '"><label for="alasan_biaya">Alasan (dikirim ke pemohon)</label><textarea id="alasan_biaya" name="alasan_biaya" rows="2" required placeholder="mis. Potongan untuk penulis yang menerbitkan lebih dari satu buku"></textarea>', 'Simpan Biaya Baru', 'tombol tombol--kedua') . '</details>';
 	}
+	$aksi .= form_mundur(tahap_mundur_hki($h['status']), 'pemohon');
 	if (!in_array($h['status'], ['SELESAI', 'DITOLAK'], true)) {
 		$aksi .= '<details class="bahaya"><summary>Tolak permohonan</summary>' . $form('tolak', $catatan_input('Alasan penolakan (dikirim ke pemohon)', 'c-tolak'), 'Tolak Permohonan', 'tombol tombol--bahaya') . '</details>';
 	}

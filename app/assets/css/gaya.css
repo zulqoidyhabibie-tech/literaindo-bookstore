@@ -4227,3 +4227,25 @@ fieldset.serah legend {
 .jenis-hki__pulih {
 	margin-top: 1rem;
 }
+
+/* Admin: kembalikan pengajuan/HKI ke tahap sebelumnya */
+details.mundur {
+	margin-top: 1.25rem;
+	padding-top: 0.5rem;
+	border-top: 1px dashed var(--garis);
+}
+
+details.mundur > summary .ikon,
+details.mundur .tombol .ikon {
+	width: 1.05em;
+	height: 1.05em;
+	vertical-align: -0.15em;
+}
+
+.pilih-mundur .pilih-kartu__grid {
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.pilih-mundur .kartu-opsi {
+	padding: 0.7rem 2.4rem 0.7rem 0.8rem;
+}

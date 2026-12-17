@@ -107,7 +107,7 @@ function tampil(string $judul, string $isi, array $opsi = []): void
 	$pesan = session_status() === PHP_SESSION_ACTIVE ? ambil_pesan() : '';
 	$panel = $opsi['panel'] ?? '';
 	$tahun = date('Y');
-	$css = url('/assets/css/gaya.css') . '?v=29';
+	$css = url('/assets/css/gaya.css') . '?v=30';
 
 	echo '<!doctype html>
 <html lang="id">
@@ -283,4 +283,27 @@ function pengaturan_aman(string $k, string $bawaan): string
 	} catch (Throwable) {
 		return $bawaan;
 	}
+}
+
+/**
+ * Lipatan admin "Kembalikan ke tahap sebelumnya": pilih tahap tujuan lalu tulis alasannya.
+ * $pilihan: kode status => [judul, keterangan]. $siapa: pihak yang diberi tahu (penulis/pemohon).
+ */
+function form_mundur(array $pilihan, string $siapa): string
+{
+	if (!$pilihan) {
+		return '';
+	}
+	$kartu = '';
+	$pertama = true;
+	foreach ($pilihan as $kode => [$judul, $ket]) {
+		$kartu .= '<label class="kartu-opsi"><input type="radio" name="tahap_tujuan" value="' . e((string) $kode) . '" required' . ($pertama ? ' checked' : '') . '><strong>' . e($judul) . '</strong><span>' . e($ket) . '</span></label>';
+		$pertama = false;
+	}
+	return '<details class="mundur"><summary>' . ikon('kembali') . ' Kembalikan ke tahap sebelumnya</summary>'
+		. '<form method="post" class="formulir">' . csrf_field() . '<input type="hidden" name="aksi" value="mundur">'
+		. '<p class="catatan">Pakai bila ada data atau berkas yang keliru. Perubahan dicatat di Riwayat, dan ' . e($siapa) . ' mendapat notifikasi serta email berisi alasannya.</p>'
+		. '<fieldset class="pilih-kartu pilih-mundur"><legend>Kembalikan ke tahap</legend><div class="pilih-kartu__grid">' . $kartu . '</div></fieldset>'
+		. '<label for="alasan_mundur">Alasan (dikirim ke ' . e($siapa) . ')</label><textarea id="alasan_mundur" name="alasan_mundur" rows="3" required placeholder="mis. File KTP yang terunggah keliru. Mohon unggah ulang KTP seluruh pencipta."></textarea>'
+		. '<button type="submit" class="tombol tombol--kedua">' . ikon('kembali') . ' Kembalikan</button></form></details>';
 }
