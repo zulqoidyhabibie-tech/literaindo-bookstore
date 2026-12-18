@@ -252,9 +252,9 @@ function kartu_paket(string $nama_input = '', string $terpilih = ''): string
 		$digital = $p['eks'] === 0;
 		$isi = '<span class="paket__nama">' . e($p['nama']) . '</span><span class="paket__harga">' . rupiah($p['harga']) . '</span>'
 			. ($digital
-				? '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ' sebagai e-book, dengan ISBN dari Perpustakaan Nasional RI (gratis)</li><li>Tanpa cetak; berkas PDF diserahkan ke Perpusnas sebagai wajib serah digital</li><li>Halaman buku di katalog dan bisa dijual sebagai e-book</li></ul>'
+				? '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ' sebagai e-book, dengan ISBN dari Perpustakaan Nasional RI</li><li>Tanpa cetak; berkas PDF diserahkan ke Perpusnas sebagai wajib serah digital</li><li>Halaman buku di katalog dan bisa dijual sebagai e-book</li></ul>'
 					. '<span class="paket__catatan">Untuk naskah e-book siap terbit (PDF). Ingin sekaligus versi cetak? Pilih jenis ISBN Cetak + E-book dengan Paket Aksara atau Pustaka, tanpa biaya tambahan.</span>'
-				: '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ', dengan ISBN dari Perpustakaan Nasional RI (gratis)</li><li>Cetak ' . $p['eks'] . ' eksemplar (' . ($p['eks'] - EKS_TIDAK_UNTUK_PENULIS) . ' untuk penulis, ' . EKS_TIDAK_UNTUK_PENULIS . ' untuk wajib serah dan arsip)</li>'
+				: '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ', dengan ISBN dari Perpustakaan Nasional RI</li><li>Cetak ' . $p['eks'] . ' eksemplar (' . ($p['eks'] - EKS_TIDAK_UNTUK_PENULIS) . ' untuk penulis, ' . EKS_TIDAK_UNTUK_PENULIS . ' untuk wajib serah dan arsip)</li>'
 					. ($p['hki'] ? '<li>Sertifikat HKI (hak cipta)</li>' : '')
 					. '<li>Halaman buku di katalog ' . e($GLOBALS['SITUS']['nama']) . '</li><li>Bisa sekaligus terbit sebagai e-book tanpa biaya tambahan</li></ul>'
 					. '<span class="paket__catatan">Untuk buku A5 hingga ' . $batas . ' halaman, HVS hitam putih, soft cover. Halaman lebih banyak atau spesifikasi lain menyesuaikan daftar harga cetak. Belum termasuk ongkos kirim.</span>');
@@ -265,7 +265,7 @@ function kartu_paket(string $nama_input = '', string $terpilih = ''): string
 	// Tanpa paket: ISBN + cetak saja, dibayar per eksemplar sesuai spesifikasi.
 	$per_buku = per_buku_standar();
 	$isi = '<span class="paket__nama">Tanpa paket</span><span class="paket__harga">' . ($per_buku ? '± ' . rupiah($per_buku) : 'Per buku') . ' <small>/ eksemplar</small></span>'
-		. '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ', dengan ISBN dari Perpustakaan Nasional RI (gratis)</li>'
+		. '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ', dengan ISBN dari Perpustakaan Nasional RI</li>'
 		. '<li>Cetak sesuai jumlah yang Anda butuhkan, minimal ' . CETAK_MIN . ' eksemplar (' . (CETAK_MIN - EKS_TIDAK_UNTUK_PENULIS) . ' untuk penulis, ' . EKS_TIDAK_UNTUK_PENULIS . ' untuk wajib serah dan arsip)</li>'
 		. '<li>Biaya cetak = jumlah eksemplar × harga cetak per buku sesuai halaman dan spesifikasi yang dipilih</li>'
 		. '<li>Halaman buku di katalog ' . e($GLOBALS['SITUS']['nama']) . '</li><li>Tidak termasuk sertifikat HKI (bisa diajukan terpisah)</li></ul>'
