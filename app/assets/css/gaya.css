@@ -1982,6 +1982,12 @@ ul.pesan {
 	color: var(--warna-utama);
 }
 
+.paket__harga small {
+	font-size: 0.85rem;
+	font-weight: 600;
+	color: var(--redup);
+}
+
 .paket__isi {
 	margin: 0.2rem 0;
 	padding-left: 1.1rem;

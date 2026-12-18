@@ -168,7 +168,26 @@ const FORMAT_TERBIT = [
 /** Paket yang cocok untuk jenis ISBN tertentu. */
 function paket_untuk_format(string $format): array
 {
-	return $format === 'ebook' ? ['digital'] : ['aksara', 'pustaka'];
+	return $format === 'ebook' ? ['digital'] : ['aksara', 'pustaka', TANPA_PAKET];
+}
+
+/** Pilihan "Tanpa paket": hanya ISBN + cetak, biaya cetak dihitung per eksemplar. Kosong ('') = pengajuan lama sebelum ada paket. */
+const TANPA_PAKET = 'tanpa';
+
+function paket_sah(string $k): bool
+{
+	return isset(PAKET[$k]) || $k === TANPA_PAKET;
+}
+
+function nama_paket(string $k): string
+{
+	return $k === TANPA_PAKET ? 'Tanpa paket' : (PAKET[$k][0] ?? '-');
+}
+
+/** Eksemplar minimal untuk paket (tanpa paket = minimal wajib serah). */
+function eks_paket(string $k): int
+{
+	return isset(PAKET[$k]) ? PAKET[$k][1] : CETAK_MIN;
 }
 const SPEK_STANDAR = ['ukuran' => 'A5 (14,8 × 21 cm)', 'sisi_cetak' => '2', 'warna_isi' => 'hitam_putih', 'jenis_kertas' => 'hvs', 'jenis_sampul' => 'soft', 'jilid' => 'lem', 'laminasi' => 'doff'];
 const EKS_TIDAK_UNTUK_PENULIS = 4; // 2 Perpusnas, 1 Perpusda, 1 arsip penerbit
@@ -243,5 +262,16 @@ function kartu_paket(string $nama_input = '', string $terpilih = ''): string
 			? '<label class="paket"' . ($digital ? ' data-untuk-ebook' : ' data-untuk-cetak') . '><input type="radio" name="' . e($nama_input) . '" value="' . $k . '" data-eks="' . $p['eks'] . '"' . ($k === $terpilih ? ' checked' : '') . '>' . $isi . '</label>'
 			: '<div class="paket">' . $isi . '</div>';
 	}
+	// Tanpa paket: ISBN + cetak saja, dibayar per eksemplar sesuai spesifikasi.
+	$per_buku = per_buku_standar();
+	$isi = '<span class="paket__nama">Tanpa paket</span><span class="paket__harga">' . ($per_buku ? '± ' . rupiah($per_buku) : 'Per buku') . ' <small>/ eksemplar</small></span>'
+		. '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ', dengan ISBN dari Perpustakaan Nasional RI (gratis)</li>'
+		. '<li>Cetak sesuai jumlah yang Anda butuhkan, minimal ' . CETAK_MIN . ' eksemplar (' . (CETAK_MIN - EKS_TIDAK_UNTUK_PENULIS) . ' untuk penulis, ' . EKS_TIDAK_UNTUK_PENULIS . ' untuk wajib serah dan arsip)</li>'
+		. '<li>Biaya cetak = jumlah eksemplar × harga cetak per buku sesuai halaman dan spesifikasi yang dipilih</li>'
+		. '<li>Halaman buku di katalog ' . e($GLOBALS['SITUS']['nama']) . '</li><li>Tidak termasuk sertifikat HKI (bisa diajukan terpisah)</li></ul>'
+		. '<span class="paket__catatan">Cocok untuk buku yang lebih tebal, berwarna, atau dicetak dalam jumlah banyak. ' . ($per_buku ? 'Harga di atas contoh untuk buku A5 ' . $batas . ' halaman, HVS hitam putih, soft cover; buku lebih tipis lebih murah. ' : '') . 'Biaya awal ' . rupiah(pengaturan('biaya_awal', '250000')) . ' tetap dibayar di awal untuk proses penerbitan dan ISBN. Nominal pelunasan dihitung redaksi. Belum termasuk ongkos kirim.</span>';
+	$out .= $nama_input
+		? '<label class="paket" data-untuk-cetak><input type="radio" name="' . e($nama_input) . '" value="' . TANPA_PAKET . '" data-eks="' . CETAK_MIN . '"' . ($terpilih === TANPA_PAKET ? ' checked' : '') . '>' . $isi . '</label>'
+		: '<div class="paket">' . $isi . '</div>';
 	return $out . '</div>';
 }

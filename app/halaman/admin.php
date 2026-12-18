@@ -134,9 +134,9 @@ function admin_pengajuan_detail(bool $post, string $id): void
 			} elseif ($aksi === 'tagihan' && in_array($s, ['DITINJAU', 'PROSES_ISBN', 'MENUNGGU_BAYAR_2'], true)) {
 				$jumlah = (int) input('jumlah_cetak');
 				$tagihan = (int) preg_replace('/\D/', '', input('tagihan_2'));
-				$paket = isset(PAKET[input('paket')]) ? input('paket') : '';
-				$min = $paket ? PAKET[$paket][1] : CETAK_MIN;
-				$digital = $paket !== '' && PAKET[$paket][1] === 0;
+				$paket = isset(PAKET[input('paket')]) ? input('paket') : TANPA_PAKET;
+				$min = eks_paket($paket);
+				$digital = $min === 0;
 				if ($digital) {
 					$jumlah = 0;
 				}
@@ -261,19 +261,19 @@ function admin_pengajuan_detail(bool $post, string $id): void
 		$data['penerbit'] = bagian_penerbit();
 		$data['bulat_jual'] = bulat_jual();
 		$data['per_buku_std'] = per_buku_standar();
-		$paket = isset(PAKET[$p['paket'] ?? '']) ? $p['paket'] : 'aksara'; // pengajuan lama (sebelum ada paket) dianggap Paket Aksara
+		$paket = paket_sah((string) ($p['paket'] ?? '')) ? $p['paket'] : 'aksara'; // pengajuan lama (sebelum ada paket) dianggap Paket Aksara
 		$opsi_paket = '';
 		$cocok = paket_untuk_format($p['format_terbit'] ?? 'cetak');
 		foreach ($data['paket'] as $k => $pk) {
-			if (!in_array($k, $cocok, true) && $k !== $paket) {
+			if ((!in_array($k, $cocok, true) && $k !== $paket) || $k === TANPA_PAKET) {
 				continue;
 			}
 			$opsi_paket .= '<option value="' . $k . '"' . ($k === $paket ? ' selected' : '') . '>' . e($pk['nama'] . ' · ' . rupiah($pk['harga']) . ' · ' . ($pk['eks'] ? $pk['eks'] . ' eks' : 'tanpa cetak')) . '</option>';
 		}
 		if (($p['format_terbit'] ?? 'cetak') !== 'ebook') {
-			$opsi_paket .= '<option value=""' . ($paket === '' ? ' selected' : '') . '>Tanpa paket (hitung per buku)</option>';
+			$opsi_paket .= '<option value="' . TANPA_PAKET . '"' . ($paket === TANPA_PAKET ? ' selected' : '') . '>Tanpa paket (hitung per buku)</option>';
 		}
-		$min = $paket ? PAKET[$paket][1] : CETAK_MIN;
+		$min = eks_paket($paket);
 
 		$isi = '<div data-taksiran>
 		<p class="pesan pesan--info" data-blok-digital hidden>Paket Digital: tanpa cetak. Harga paket sudah lunas dengan uang muka, jadi pelunasan Rp0. Setelah ISBN e-book disimpan, pengajuan langsung selesai.</p>
@@ -418,7 +418,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 			<div><dt>Kategori</dt><dd>' . e($p['kategori']) . '</dd></div>
 			<div><dt>Jenis karya</dt><dd>' . e($jk[0]) . '</dd></div>
 			<div><dt>Jenis ISBN</dt><dd>' . e(FORMAT_TERBIT[$p['format_terbit'] ?? 'cetak'][0] ?? '-') . '</dd></div>
-			<div><dt>Paket</dt><dd>' . e(PAKET[$p['paket']][0] ?? '-') . '</dd></div>
+			<div><dt>Paket</dt><dd>' . e(nama_paket((string) $p['paket'])) . '</dd></div>
 			' . ($hki ? '<div><dt>HKI</dt><dd><a href="' . e(url('/admin/hki/' . $hki['id'])) . '">' . e(STATUS_HKI[$hki['status']][0]) . '</a></dd></div>' : (($p['paket'] ?? '') === 'pustaka' ? '<div><dt>HKI</dt><dd>Termasuk paket; penulis belum mengisi data HKI</dd></div>' : '')) . '
 			' . data_cetak($p) . '
 			<div><dt>Perkiraan halaman</dt><dd>' . e((string) $p['perkiraan_halaman']) . '</dd></div>
