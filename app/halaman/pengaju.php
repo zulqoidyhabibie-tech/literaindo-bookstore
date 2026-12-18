@@ -125,6 +125,19 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 			$v['jumlah_cetak_diminta'] = 0;
 		}
 		$kirim = ($_POST['aksi'] ?? '') === 'kirim';
+		// Paket Aksara/Pustaka hanya untuk buku yang memenuhi syarat spesifikasi; selain itu Tanpa paket.
+		if ($v['format_terbit'] !== 'ebook' && isset(PAKET[$v['paket']])) {
+			$v = array_merge($v, syarat_paket()); // paket: spesifikasi mengikuti syarat paket
+		}
+		$alasan = $v['format_terbit'] !== 'ebook' && isset(PAKET[$v['paket']]) ? alasan_tidak_paket($v, (int) $v['perkiraan_halaman']) : [];
+		if ($alasan && $kirim) {
+			$galat[] = PAKET[$v['paket']][0] . ' hanya untuk buku yang memenuhi syarat spesifikasi paket. Buku Anda: ' . implode(', ', $alasan) . '. Pilih Tanpa paket atau sesuaikan spesifikasinya.';
+		} elseif ($alasan) {
+			$v['paket'] = TANPA_PAKET;
+		}
+		if ($kirim && $v['format_terbit'] !== 'ebook' && $v['perkiraan_halaman'] < 1) {
+			$galat[] = 'Isi perkiraan jumlah halaman (dipakai untuk mengecek syarat paket dan biaya cetak).';
+		}
 		if (mb_strlen($v['judul']) < 3) {
 			$galat[] = 'Isi judul buku.';
 		}
@@ -242,7 +255,8 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 		<fieldset><legend>Paket penerbitan</legend>
 			<p class="catatan">Kami hanya menerima <strong>naskah siap terbit</strong>: isi sudah disunting dan di-layout, dan sampul sudah didesain. Kami tidak menyediakan jasa penyuntingan, tata letak, atau desain.</p>
 			' . kartu_paket('paket', $v['paket']) . '
-			<p class="catatan">Biaya awal ' . rupiah(pengaturan('biaya_awal', '250000')) . ' adalah uang muka dan dipotong dari harga paket saat pelunasan. Bila memilih <strong>Tanpa paket</strong>, pelunasan berisi biaya cetak: jumlah eksemplar × harga cetak per buku.</p>
+			<p class="pesan pesan--info" data-info-paket hidden></p>
+			<p class="catatan">Biaya awal ' . rupiah(pengaturan('biaya_awal', '250000')) . ' adalah uang muka dan dipotong dari harga paket saat pelunasan. Untuk <strong>Tanpa paket</strong>, biaya awal adalah biaya proses penerbitan dan pelunasan berisi biaya cetak.</p>
 		</fieldset>
 		<fieldset><legend>Data buku</legend>
 			<label for="judul">Judul buku *</label>
@@ -253,12 +267,13 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 			<textarea id="penulis" name="penulis" rows="3">' . e($v['penulis']) . '</textarea>
 			<div class="kolom-2">
 				<div><label for="kategori">Kategori *</label><input id="kategori" name="kategori" list="daftar-kategori" value="' . e($v['kategori']) . '"><datalist id="daftar-kategori">' . $daftar_kategori . '</datalist></div>
-				<div><label for="perkiraan_halaman">Perkiraan jumlah halaman</label><input type="number" min="0" id="perkiraan_halaman" name="perkiraan_halaman" value="' . e($v['perkiraan_halaman'] ?: '') . '"></div>
+				<div><label for="perkiraan_halaman">Total halaman <span class="catatan">(romawi + angka)</span></label><input type="number" min="0" id="perkiraan_halaman" name="perkiraan_halaman" value="' . e($v['perkiraan_halaman'] ?: '') . '"></div>
 			</div>
 			<label for="sinopsis">Sinopsis / deskripsi buku *</label>
 			<textarea id="sinopsis" name="sinopsis" rows="6">' . e($v['sinopsis']) . '</textarea>
 		</fieldset>
 		<fieldset data-hanya-cetak><legend>Spesifikasi cetak</legend>
+			<p class="pesan pesan--info" data-info-kunci hidden>Spesifikasi terkunci sesuai syarat paket (A5, HVS hitam putih 2 sisi, soft cover, jilid lem panas). Lapisan cover boleh dipilih. Ingin spesifikasi lain? Pilih <strong>Tanpa paket</strong>.</p>
 			<p class="catatan">Pilih spesifikasi buku cetak Anda. Gambar di setiap pilihan adalah ilustrasi untuk membantu membedakannya. Biaya pelunasan dihitung redaksi berdasarkan pilihan ini dan jumlah eksemplar.</p>
 			' . $pilihan_cetak . '
 			<label for="jumlah_cetak_diminta">Jumlah eksemplar dicetak * <span class="catatan">(minimal sesuai paket: <span data-min-eks>' . eks_paket($v['paket']) . '</span>)</span></label>
@@ -295,6 +310,15 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 	</form>
 </section>';
 	$isi .= '<script>(function(){var j=document.getElementById("jumlah_cetak_diminta");function pk(r){var m=parseInt(r.dataset.eks,10);j.min=m;if(m&&(parseInt(j.value,10)||0)<m)j.value=m;document.querySelectorAll("[data-min-eks]").forEach(function(s){s.textContent=m;});}document.querySelectorAll("input[name=paket]").forEach(function(r){r.addEventListener("change",function(){pk(r);});});function fmt(){var c=document.querySelector("[data-format-terbit]:checked"),eb=c&&c.value==="ebook";document.querySelectorAll("[data-untuk-ebook]").forEach(function(l){l.hidden=!eb;});document.querySelectorAll("[data-untuk-cetak]").forEach(function(l){l.hidden=eb;});document.querySelectorAll("[data-hanya-cetak]").forEach(function(d){d.hidden=eb;});var pilih=document.querySelector("input[name=paket]:checked");if(!pilih||pilih.closest("label").hidden){var r=document.querySelector((eb?"[data-untuk-ebook]":"[data-untuk-cetak]")+" input[name=paket]");if(r){r.checked=true;pk(r);}}if(eb)j.value=0;}document.querySelectorAll("[data-format-terbit]").forEach(function(r){r.addEventListener("change",fmt);});fmt();})();</script>';
+	$isi .= '<script type="application/json" id="syarat-paket">' . json_encode(['spek' => syarat_paket(), 'batas' => batas_halaman_paket(), 'label' => array_map(fn ($g) => $g[0], PILIHAN_CETAK), 'opsi' => array_map(fn ($g) => array_map(fn ($o) => $o[0], $g[1]), PILIHAN_CETAK)], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) . '</script>'
+		. '<script>(function(){var S=JSON.parse(document.getElementById("syarat-paket").textContent),info=document.querySelector("[data-info-paket]"),kunci=document.querySelector("[data-info-kunci]"),hal=document.getElementById("perkiraan_halaman");'
+		. 'function cek(){var f=document.querySelector("[data-format-terbit]:checked"),eb=f&&f.value==="ebook",h=parseInt(hal.value,10)||0,tebal=!eb&&h>S.batas;'
+		. 'document.querySelectorAll("[data-paket-std]").forEach(function(l){var r=l.querySelector("input");r.disabled=tebal;l.classList.toggle("paket--nonaktif",tebal);});'
+		. 'var p=document.querySelector("input[name=paket]:checked");if(tebal&&(!p||p.disabled)){var t=document.querySelector("input[name=paket][value=' . TANPA_PAKET . ']");if(t){t.checked=true;t.dispatchEvent(new Event("change"));p=t;}}'
+		. 'var pkt=!eb&&p&&p.closest("[data-paket-std]");'
+		. 'Object.keys(S.spek).forEach(function(k){document.querySelectorAll("input[name="+k+"]").forEach(function(r){var std=r.value===String(S.spek[k]);if(pkt&&std)r.checked=true;r.disabled=!!pkt&&!std;var l=r.closest("label");if(l)l.classList.toggle("kartu-opsi--nonaktif",!!pkt&&!std);});});'
+		. 'kunci.hidden=!pkt;info.hidden=!tebal;info.textContent=tebal?"Buku "+h+" halaman melebihi batas paket ("+S.batas+" halaman), jadi memakai Tanpa paket.":"";}'
+		. 'document.querySelectorAll("input[name=paket],[data-format-terbit]").forEach(function(r){r.addEventListener("change",cek);});hal.addEventListener("input",cek);cek();})();</script>';
 	$isi .= '<script>document.querySelectorAll("[data-jenis-karya]").forEach(function(s){function f(){document.querySelectorAll(".berkas-tambahan").forEach(function(d){d.hidden=d.dataset.untuk!==s.value;});}s.addEventListener("change",f);f();});</script>';
 	tampil($judul, $isi, ['panel' => menu_pengaju($p ? '' : '/akun/pengajuan/baru')]);
 }

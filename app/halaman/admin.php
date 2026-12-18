@@ -261,6 +261,8 @@ function admin_pengajuan_detail(bool $post, string $id): void
 		$data['penerbit'] = bagian_penerbit();
 		$data['bulat_jual'] = bulat_jual();
 		$data['per_buku_std'] = per_buku_standar();
+		$data['syarat'] = syarat_paket();
+		$data['batas'] = batas_halaman_paket();
 		$paket = paket_sah((string) ($p['paket'] ?? '')) ? $p['paket'] : 'aksara'; // pengajuan lama (sebelum ada paket) dianggap Paket Aksara
 		$opsi_paket = '';
 		$cocok = paket_untuk_format($p['format_terbit'] ?? 'cetak');
@@ -317,6 +319,7 @@ function admin_pengajuan_detail(bool $post, string $id): void
 			$isi .= '<div><label for="slug">Link halaman buku</label><input id="slug" name="slug" value="' . e(slugify($p['judul'])) . '" pattern="[a-z0-9-]+"><span class="catatan">bookstore.literaindo.com/buku/<em>link</em>/ — tidak boleh diubah setelah dikirim ke Perpusnas</span></div>';
 		}
 		$isi .= '</div>
+		<p class="pesan pesan--galat" data-peringatan-paket hidden></p>
 		<table class="taksiran taksiran--paket" data-rincian-paket>
 			<tr><th data-p="nama">Harga paket</th><td></td><td data-p="harga">-</td></tr>
 			<tr><th>Selisih spesifikasi</th><td data-p="ket-selisih">-</td><td data-p="selisih">-</td></tr>
@@ -325,9 +328,9 @@ function admin_pengajuan_detail(bool $post, string $id): void
 			<tr><th>Uang muka (biaya awal)</th><td>sudah dibayar</td><td data-p="dp">-</td></tr>
 			<tr class="taksiran__total"><th colspan="2">Pelunasan</th><td data-p="pelunasan">-</td></tr>
 		</table>
-		<p class="catatan">Selisih spesifikasi muncul bila harga cetak per buku lebih mahal dari buku standar paket (A5, ' . batas_halaman_paket() . ' halaman, HVS hitam putih, soft cover) yaitu ' . rupiah($data['per_buku_std']) . ' per buku. Nominal pelunasan dan rinciannya terisi otomatis. Periksa, ubah bila perlu, lalu simpan untuk mengesahkan.</p></div>
+		<p class="catatan">Paket Aksara/Pustaka hanya untuk buku sesuai syarat (A5, maks. ' . batas_halaman_paket() . ' halaman, HVS hitam putih 2 sisi, soft cover, jilid lem). Selisih spesifikasi muncul bila harga cetak per buku lebih mahal dari buku standar paket yaitu ' . rupiah($data['per_buku_std']) . ' per buku. Nominal pelunasan dan rinciannya terisi otomatis. Periksa, ubah bila perlu, lalu simpan untuk mengesahkan.</p></div>
 		<script type="application/json" id="data-harga">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>
-		<script src="' . e(url('/assets/js/taksiran.js')) . '?v=9" defer></script>';
+		<script src="' . e(url('/assets/js/taksiran.js')) . '?v=10" defer></script>';
 		return $form('tagihan', $isi, $tombol !== '' ? $tombol : ($buat_buku ? 'Tetapkan Tagihan &amp; Buat Halaman Buku' : 'Perbarui Tagihan'));
 	};
 	$catatan_input = fn (string $label, string $id) => '<label for="' . $id . '">' . $label . '</label><textarea id="' . $id . '" name="catatan" rows="3"></textarea>';

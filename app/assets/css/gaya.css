@@ -1998,6 +1998,31 @@ ul.pesan {
 	margin: 0.15rem 0;
 }
 
+.paket__syarat {
+	padding: 0.6rem 0.75rem;
+	border-radius: 8px;
+	background: #f3f7f4;
+	font-size: 0.86rem;
+}
+
+.paket__syarat-isi {
+	margin: 0.3rem 0 0;
+	padding-left: 1.1rem;
+}
+
+.paket--nonaktif {
+	opacity: 0.5;
+}
+
+.kartu-opsi--nonaktif {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.formulir label.paket.paket--nonaktif {
+	cursor: not-allowed;
+}
+
 .paket__catatan {
 	color: var(--redup);
 	font-size: 0.82rem;

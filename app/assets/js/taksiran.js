@@ -116,6 +116,16 @@
 		if (bc) bc.hidden = digital;
 		if (bd) bd.hidden = !digital;
 		if (digital) { jumlah.value = 0; eks = 0; }
+		var peringatan = akar.querySelector('[data-peringatan-paket]');
+		if (peringatan) {
+			var alasan = [];
+			if (pk && pk.eks > 0 && D.syarat) {
+				Object.keys(D.syarat).forEach(function (k) { if (spek(k) !== String(D.syarat[k])) alasan.push(label(k)); });
+				if (angka(hal) > D.batas) alasan.push(angka(hal) + ' halaman (maks. ' + D.batas + ')');
+			}
+			peringatan.hidden = !alasan.length;
+			peringatan.textContent = alasan.length ? 'Buku ini tidak memenuhi syarat ' + pk.nama + ': ' + alasan.join(', ') + '. Sebaiknya pilih Tanpa paket.' : '';
+		}
 		if (pk) {
 			jumlah.min = pk.eks;
 			akar.querySelectorAll('[data-min-eks]').forEach(function (el) { el.textContent = pk.eks; });
