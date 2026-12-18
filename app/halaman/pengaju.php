@@ -52,20 +52,112 @@ function pengaju_daftar(bool $post): void
 	}
 	$daftar = semua('SELECT * FROM pengajuan WHERE pengguna_id = ? ORDER BY diubah DESC', [$u['id']]);
 	if (!$daftar) {
-		$isi = '<section class="panel kosong"><h1>Belum ada pengajuan</h1><p>Ajukan naskah buku Anda untuk diterbitkan oleh ' . e($GLOBALS['SITUS']['nama']) . '.</p><p><a class="tombol" href="' . e(url('/akun/pengajuan/baru')) . '">Ajukan Buku Baru</a></p></section>';
+		$isi = '<section class="panel kosong"><h1>Belum ada pengajuan</h1><p>Ajukan naskah buku Anda untuk diterbitkan oleh ' . e($GLOBALS['SITUS']['nama']) . '.</p><p class="tombol-baris"><a class="tombol" href="' . e(url('/akun/pengajuan/baru')) . '">Ajukan Buku Baru</a> <a class="tombol tombol--kedua" href="' . e(url('/akun/hki/baru')) . '">Ajukan HKI</a></p></section>';
 	} else {
 		$baris = '';
 		foreach ($daftar as $p) {
-			$giliran = STATUS[$p['status']][2] === 'pengaju';
-			$baris .= '<li class="daftar-pengajuan__item' . ($giliran ? ' perlu-tindakan' : '') . '">
-				<a href="' . e(url('/akun/pengajuan/' . $p['id'])) . '"><strong>' . e($p['judul']) . '</strong></a>
-				' . label_status($p['status']) . '
-				<span class="catatan">' . e(STATUS[$p['status']][1]) . ' · diperbarui ' . e(tanggal($p['diubah'])) . '</span>
-			</li>';
+			$baris .= baris_pengajuan_penulis($p);
 		}
-		$isi = '<section class="panel"><div class="judul-baris"><h1>Pengajuan Saya</h1><a class="tombol" href="' . e(url('/akun/pengajuan/baru')) . '">Ajukan Buku Baru</a></div><ul class="daftar-pengajuan">' . $baris . '</ul></section>';
+		$isi = '<section class="panel"><div class="judul-baris"><h1>Pengajuan Saya</h1><div class="tombol-baris"><a class="tombol tombol--kedua" href="' . e(url('/akun/hki/baru')) . '">Ajukan HKI</a><a class="tombol" href="' . e(url('/akun/pengajuan/baru')) . '">Ajukan Buku Baru</a></div></div><ul class="daftar-pengajuan">' . $baris . '</ul></section>';
 	}
 	tampil('Pengajuan Saya', $isi, ['panel' => menu_pengaju('/akun')]);
+}
+
+/** Satu kartu di daftar "Pengajuan Saya": sampul, ringkasan, tahap + waktu kerja, pembayaran, HKI, dan tombol tindakan. */
+function baris_pengajuan_penulis(array $p): string
+{
+	$s = $p['status'];
+	$giliran = STATUS[$s][2] === 'pengaju';
+	$link = url('/akun/pengajuan/' . $p['id']);
+	// Sampul: dari katalog bila sudah ada halaman buku, selain itu dari berkas unggahan.
+	$buku = $p['buku_id'] ? satu('SELECT sampul FROM buku WHERE id = ?', [$p['buku_id']]) : null;
+	$b = berkas_terakhir((int) $p['id'], 'sampul');
+	$src = ($buku['sampul'] ?? '') !== '' ? url($buku['sampul']) : ($b ? url('/berkas/' . $b['id']) : '');
+	$sampul = $src !== '' ? '<img src="' . e($src) . '" alt="" loading="lazy">' : '<span class="kartu-pengajuan__tanpa-sampul">' . ikon('buku') . '</span>';
+
+	// Ringkasan buku
+	$format = FORMAT_TERBIT[$p['format_terbit'] ?? ''][0] ?? 'Buku cetak';
+	$eks = (int) ($p['jumlah_cetak'] ?: $p['jumlah_cetak_diminta']);
+	$ringkas = [nama_paket((string) $p['paket']), $format];
+	if (($p['format_terbit'] ?? '') !== 'ebook' && $eks > 0) {
+		$ringkas[] = $eks . ' eksemplar';
+	}
+
+	// Tahap dan waktu kerja
+	$tahap = '';
+	if ($s === 'DITOLAK') {
+		$tahap = '<span class="kartu-pengajuan__tahap">Pengajuan ditolak</span>';
+	} else {
+		$i = posisi_tahap($s);
+		$waktu = $s === 'SELESAI' ? '' : waktu_tahap('buku', $i, WAKTU_TAHAP_BUKU[$i] ?? '');
+		$titik = '';
+		foreach (TAHAP_TAMPIL as $j => $_) {
+			$titik .= '<i class="' . ($j < $i || $s === 'SELESAI' ? 'lewat' : ($j === $i ? 'kini' : '')) . '"></i>';
+		}
+		$tahap = '<span class="kartu-pengajuan__tahap"><span class="kartu-pengajuan__titik" aria-hidden="true">' . $titik . '</span>'
+			. ($s === 'SELESAI' ? 'Semua tahap selesai' : 'Tahap ' . ($i + 1) . ' dari ' . count(TAHAP_TAMPIL) . ': ' . e(TAHAP_TAMPIL[$i][0]) . ($waktu !== '' ? ' · ' . e($waktu) : ''))
+			. '</span>';
+	}
+
+	// Pembayaran
+	$bayar = [];
+	if (!in_array($s, ['DRAF', 'DITOLAK'], true)) {
+		$awal = rupiah((int) pengaturan('biaya_awal', '250000'));
+		$bayar[] = match ($s) {
+			'MENUNGGU_BAYAR_1' => 'Biaya awal ' . $awal . ': <strong class="teks-tunggu">belum dibayar</strong>',
+			'VERIFIKASI_BAYAR_1' => 'Biaya awal ' . $awal . ': sedang dicek',
+			default => 'Biaya awal: <strong class="teks-lunas">lunas</strong>',
+		};
+		if ((int) $p['tagihan_2'] > 0 || in_array($s, ['MENUNGGU_BAYAR_2', 'VERIFIKASI_BAYAR_2', 'LUNAS', 'SELESAI'], true)) {
+			$n = rupiah((int) $p['tagihan_2']);
+			$bayar[] = match ($s) {
+				'LUNAS', 'SELESAI' => 'Pelunasan ' . $n . ': <strong class="teks-lunas">lunas</strong>',
+				'VERIFIKASI_BAYAR_2' => 'Pelunasan ' . $n . ': sedang dicek',
+				'MENUNGGU_BAYAR_2' => 'Pelunasan ' . $n . ': <strong class="teks-tunggu">belum dibayar</strong>',
+				default => 'Pelunasan ' . $n . ': dibayar setelah ISBN terbit',
+			};
+		}
+	}
+
+	// Tombol tindakan bila giliran penulis
+	$tindakan = match ($s) {
+		'DRAF' => ['Lanjutkan & kirim', url('/akun/pengajuan/' . $p['id'] . '/ubah')],
+		'MENUNGGU_BAYAR_1' => ['Bayar biaya awal', $link],
+		'PERLU_REVISI' => ['Kirim revisi', url('/akun/pengajuan/' . $p['id'] . '/ubah')],
+		'MENUNGGU_BAYAR_2' => ['Bayar pelunasan ' . rupiah((int) $p['tagihan_2']), $link],
+		default => null,
+	};
+	$tombol = $tindakan
+		? '<a class="tombol tombol--kecil" href="' . e($tindakan[1]) . '">' . e($tindakan[0]) . '</a>'
+		: '<a class="tombol tombol--kedua tombol--kecil" href="' . e($link) . '">Lihat detail</a>';
+
+	return '<li class="daftar-pengajuan__item kartu-pengajuan' . ($giliran ? ' perlu-tindakan' : '') . '">
+		<a class="kartu-pengajuan__sampul" href="' . e($link) . '" tabindex="-1" aria-hidden="true">' . $sampul . '</a>
+		<div class="kartu-pengajuan__isi">
+			<div class="kartu-pengajuan__kepala"><a href="' . e($link) . '"><strong>' . e($p['judul']) . '</strong></a> ' . label_status($s) . '</div>
+			<span class="catatan">' . e(implode(' · ', $ringkas)) . '</span>
+			' . $tahap . '
+			<span class="catatan">' . e(STATUS[$s][1]) . ' · diperbarui ' . e(tanggal($p['diubah'])) . '</span>
+			' . ($bayar ? '<span class="kartu-pengajuan__bayar">' . implode(' · ', $bayar) . '</span>' : '') . '
+			' . hki_baris_pengajuan($p) . '
+		</div>
+		<div class="kartu-pengajuan__aksi">' . $tombol . '</div>
+	</li>';
+}
+
+/** Baris kecil HKI di daftar pengajuan buku: status HKI, atau tautan untuk mengajukannya. */
+function hki_baris_pengajuan(array $p): string
+{
+	if (in_array($p['status'], ['DRAF', 'DITOLAK'], true) || ($p['format_terbit'] ?? '') === 'ebook' && ($p['paket'] ?? '') !== 'pustaka') {
+		return '';
+	}
+	$h = hki_pengajuan((int) $p['id']);
+	if ($h) {
+		return '<span class="daftar-pengajuan__hki">HKI: <a href="' . e(url('/akun/hki/' . $h['id'])) . '">' . e(STATUS_HKI[$h['status']][0] ?? $h['status']) . '</a></span>';
+	}
+	return ($p['paket'] ?? '') === 'pustaka'
+		? '<span class="daftar-pengajuan__hki">HKI termasuk Paket Pustaka · <a href="' . e(url('/akun/hki/baru?pengajuan=' . $p['id'])) . '">Isi data HKI</a></span>'
+		: '<span class="daftar-pengajuan__hki"><a href="' . e(url('/akun/hki/baru?pengajuan=' . $p['id'])) . '">Ajukan HKI untuk buku ini</a></span>';
 }
 
 function pengaju_baru(bool $post): void

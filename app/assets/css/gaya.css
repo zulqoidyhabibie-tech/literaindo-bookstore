@@ -1403,6 +1403,135 @@ ul.pesan {
 	font-size: 1.05rem;
 }
 
+.kartu-pengajuan {
+	display: grid;
+	grid-template-columns: 64px 1fr auto;
+	gap: 0.3rem 1rem;
+	align-items: start;
+}
+
+.kartu-pengajuan__sampul {
+	display: block;
+	width: 64px;
+	aspect-ratio: 2 / 3;
+	overflow: hidden;
+	border-radius: 6px;
+	background: #eef3ef;
+}
+
+.kartu-pengajuan__sampul img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.kartu-pengajuan__tanpa-sampul {
+	display: grid;
+	place-items: center;
+	height: 100%;
+	color: var(--redup);
+}
+
+.kartu-pengajuan__isi {
+	display: grid;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.kartu-pengajuan__kepala {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.6rem;
+}
+
+.kartu-pengajuan__tahap {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--warna-utama);
+}
+
+.kartu-pengajuan__titik {
+	display: inline-flex;
+	gap: 3px;
+}
+
+.kartu-pengajuan__titik i {
+	width: 14px;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--garis);
+}
+
+.kartu-pengajuan__titik i.lewat {
+	background: var(--warna-utama);
+}
+
+.kartu-pengajuan__titik i.kini {
+	background: var(--aksen);
+}
+
+.kartu-pengajuan__bayar {
+	font-size: 0.88rem;
+}
+
+.teks-lunas {
+	color: var(--warna-utama);
+}
+
+.teks-tunggu {
+	color: #b45309;
+}
+
+.kartu-pengajuan__aksi .tombol {
+	padding: 0.45rem 0.9rem;
+	font-size: 0.88rem;
+	white-space: nowrap;
+}
+
+.kartu-pengajuan__isi .catatan {
+	margin: 0;
+}
+
+@media (max-width: 640px) {
+	.kartu-pengajuan {
+		grid-template-columns: 56px 1fr;
+	}
+
+	.kartu-pengajuan__sampul {
+		width: 56px;
+	}
+
+	.kartu-pengajuan__aksi {
+		grid-column: 1 / -1;
+	}
+
+	.kartu-pengajuan__aksi .tombol {
+		width: 100%;
+		text-align: center;
+	}
+}
+
+.daftar-pengajuan__hki {
+	display: block;
+	font-size: 0.9rem;
+	color: var(--redup);
+}
+
+.daftar-pengajuan__item .daftar-pengajuan__hki a {
+	font-size: 0.9rem;
+}
+
+.tombol-baris {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
 .perlu-tindakan {
 	border-left: 4px solid #e0a020;
 	background: #fffcf4;
