@@ -293,15 +293,15 @@ function kartu_paket(string $nama_input = '', string $terpilih = ''): string
 				: '<ul class="paket__isi"><li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ', dengan ISBN dari Perpustakaan Nasional RI</li><li>Cetak ' . $p['eks'] . ' eksemplar (' . ($p['eks'] - EKS_TIDAK_UNTUK_PENULIS) . ' untuk penulis, ' . EKS_TIDAK_UNTUK_PENULIS . ' untuk wajib serah dan arsip)</li>'
 					. ($p['hki'] ? '<li>Sertifikat HKI (hak cipta)</li>' : '')
 					. '<li>Halaman buku di katalog ' . e($GLOBALS['SITUS']['nama']) . '</li><li>Bisa sekaligus terbit sebagai e-book tanpa biaya tambahan</li></ul>'
-					. '<div class="paket__syarat"><strong>Syarat spesifikasi paket:</strong>' . teks_syarat_paket() . '</div>'
-					. '<span class="paket__catatan">Buku di luar syarat ini (lebih tebal, berwarna, bookpaper, hard cover, spiral, B5/A4, dan lain-lain) memakai pilihan <strong>Tanpa paket</strong>. Belum termasuk ongkos kirim.</span>');
+					. '<div class="paket__syarat"><strong>Spesifikasi paket (tidak bisa diubah):</strong>' . teks_syarat_paket() . '</div>'
+					. '<span class="paket__catatan">Butuh spesifikasi lain (lebih tebal, berwarna, bookpaper, hard cover, spiral, B5/A4, dan lain-lain)? Pilih <strong>Tanpa paket</strong>. Belum termasuk ongkos kirim.</span>');
 		$out .= $nama_input
 			? '<label class="paket"' . ($digital ? ' data-untuk-ebook' : ' data-untuk-cetak data-paket-std') . '><input type="radio" name="' . e($nama_input) . '" value="' . $k . '" data-eks="' . $p['eks'] . '"' . ($k === $terpilih ? ' checked' : '') . '>' . $isi . '</label>'
 			: '<div class="paket">' . $isi . '</div>';
 	}
 	// Tanpa paket: untuk buku yang tidak memenuhi syarat paket. Dibayar per eksemplar sesuai spesifikasi.
 	$isi = '<span class="paket__nama">Tanpa paket</span><span class="paket__harga">Sesuai spesifikasi</span>'
-		. '<ul class="paket__isi"><li>Untuk buku yang <strong>tidak memenuhi syarat spesifikasi</strong> Paket Aksara atau Pustaka</li>'
+		. '<ul class="paket__isi"><li>Untuk buku di luar spesifikasi Paket Aksara atau Pustaka: <strong>ukuran, kertas, warna, cover, dan jilid bebas dipilih</strong></li>'
 		. '<li>Diterbitkan ' . e($GLOBALS['SITUS']['nama']) . ', dengan ISBN dari Perpustakaan Nasional RI</li>'
 		. '<li>Cetak minimal ' . CETAK_MIN . ' eksemplar (' . (CETAK_MIN - EKS_TIDAK_UNTUK_PENULIS) . ' untuk penulis, ' . EKS_TIDAK_UNTUK_PENULIS . ' untuk wajib serah dan arsip)</li>'
 		. '<li>Halaman buku di katalog ' . e($GLOBALS['SITUS']['nama']) . '</li><li>Tidak termasuk sertifikat HKI (bisa diajukan terpisah)</li></ul>'

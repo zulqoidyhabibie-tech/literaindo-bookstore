@@ -2014,6 +2014,11 @@ ul.pesan {
 	opacity: 0.5;
 }
 
+.kartu-opsi--nonaktif {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
 .formulir label.paket.paket--nonaktif {
 	cursor: not-allowed;
 }
