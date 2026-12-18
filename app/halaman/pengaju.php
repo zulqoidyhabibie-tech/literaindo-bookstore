@@ -92,7 +92,7 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 	if ($p && !isset(FORMAT_TERBIT[$p['format_terbit'] ?? ''])) {
 		$v['format_terbit'] = 'cetak';
 	}
-	if ($p && !isset(PAKET[$p['paket'] ?? ''])) {
+	if ($p && !paket_sah((string) ($p['paket'] ?? ''))) {
 		$v['paket'] = 'aksara';
 	}
 	if ($p) { // pengajuan lama yang belum punya spesifikasi cetak
@@ -117,7 +117,7 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 			$v[$k] = isset($opsi[input($k)]) ? input($k) : array_key_first($opsi);
 		}
 		$v['format_terbit'] = isset(FORMAT_TERBIT[input('format_terbit')]) ? input('format_terbit') : 'cetak';
-		$v['paket'] = isset(PAKET[input('paket')]) ? input('paket') : 'aksara';
+		$v['paket'] = paket_sah(input('paket')) ? input('paket') : 'aksara';
 		if (!in_array($v['paket'], paket_untuk_format($v['format_terbit']), true)) {
 			$v['paket'] = paket_untuk_format($v['format_terbit'])[0];
 		}
@@ -134,9 +134,9 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 					$galat[] = "Isi $label.";
 				}
 			}
-			$min = PAKET[$v['paket']][1];
+			$min = eks_paket($v['paket']);
 			if ($v['jumlah_cetak_diminta'] < $min) {
-				$galat[] = PAKET[$v['paket']][0] . ' mencakup cetak minimal ' . $min . ' eksemplar. Isi jumlah cetak ' . $min . ' atau lebih.';
+				$galat[] = ($v['paket'] === TANPA_PAKET ? 'Buku ber-ISBN wajib dicetak' : PAKET[$v['paket']][0] . ' mencakup cetak') . ' minimal ' . $min . ' eksemplar. Isi jumlah cetak ' . $min . ' atau lebih.';
 			}
 			if (empty($_POST['siap_terbit'])) {
 				$galat[] = 'Centang pernyataan bahwa naskah dan sampul sudah siap terbit.';
@@ -242,7 +242,7 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 		<fieldset><legend>Paket penerbitan</legend>
 			<p class="catatan">Kami hanya menerima <strong>naskah siap terbit</strong>: isi sudah disunting dan di-layout, dan sampul sudah didesain. Kami tidak menyediakan jasa penyuntingan, tata letak, atau desain.</p>
 			' . kartu_paket('paket', $v['paket']) . '
-			<p class="catatan">Biaya awal ' . rupiah(pengaturan('biaya_awal', '250000')) . ' adalah uang muka dan dipotong dari harga paket saat pelunasan.</p>
+			<p class="catatan">Biaya awal ' . rupiah(pengaturan('biaya_awal', '250000')) . ' adalah uang muka dan dipotong dari harga paket saat pelunasan. Bila memilih <strong>Tanpa paket</strong>, pelunasan berisi biaya cetak: jumlah eksemplar × harga cetak per buku.</p>
 		</fieldset>
 		<fieldset><legend>Data buku</legend>
 			<label for="judul">Judul buku *</label>
@@ -261,8 +261,8 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 		<fieldset data-hanya-cetak><legend>Spesifikasi cetak</legend>
 			<p class="catatan">Pilih spesifikasi buku cetak Anda. Gambar di setiap pilihan adalah ilustrasi untuk membantu membedakannya. Biaya pelunasan dihitung redaksi berdasarkan pilihan ini dan jumlah eksemplar.</p>
 			' . $pilihan_cetak . '
-			<label for="jumlah_cetak_diminta">Jumlah eksemplar dicetak * <span class="catatan">(minimal sesuai paket: <span data-min-eks>' . PAKET[$v['paket']][1] . '</span>)</span></label>
-			<input type="number" min="' . PAKET[$v['paket']][1] . '" id="jumlah_cetak_diminta" name="jumlah_cetak_diminta" class="input-pendek" value="' . e($v['jumlah_cetak_diminta'] ?: '') . '">
+			<label for="jumlah_cetak_diminta">Jumlah eksemplar dicetak * <span class="catatan">(minimal sesuai paket: <span data-min-eks>' . eks_paket($v['paket']) . '</span>)</span></label>
+			<input type="number" min="' . eks_paket($v['paket']) . '" id="jumlah_cetak_diminta" name="jumlah_cetak_diminta" class="input-pendek" value="' . e($v['jumlah_cetak_diminta'] ?: '') . '">
 			<div class="rincian-wajib">
 				<p><strong>Minimal ' . CETAK_MIN . ' eksemplar</strong>, karena buku ber-ISBN wajib diserahkan sebagai berikut:</p>
 				<ul>
@@ -271,7 +271,7 @@ function formulir_pengajuan(array $u, ?array $p, bool $post): void
 					<li><span>1</span> Arsip penerbit (' . e($GLOBALS['SITUS']['nama']) . ')</li>
 					<li><span>1</span> Untuk penulis</li>
 				</ul>
-				<p class="catatan">Sisanya untuk penulis. Eksemplar di atas jumlah paket dikenai biaya cetak per buku.</p>
+				<p class="catatan">Sisanya untuk penulis. Eksemplar di atas jumlah paket dikenai biaya cetak per buku. Tanpa paket: semua eksemplar dihitung per buku.</p>
 			</div>
 		</fieldset>
 		<fieldset><legend>Berkas</legend>
@@ -502,7 +502,7 @@ function pengaju_detail(bool $post, string $id): void
 			<div><dt>Penulis</dt><dd>' . nl2br(e($p['penulis'])) . '</dd></div>
 			<div><dt>Kategori</dt><dd>' . e($p['kategori']) . '</dd></div>
 			<div><dt>Jenis ISBN</dt><dd>' . e(FORMAT_TERBIT[$p['format_terbit'] ?? 'cetak'][0] ?? '-') . '</dd></div>
-			<div><dt>Paket</dt><dd>' . e(PAKET[$p['paket']][0] ?? '-') . '</dd></div>
+			<div><dt>Paket</dt><dd>' . e(nama_paket((string) $p['paket'])) . '</dd></div>
 			' . data_cetak($p) . '
 			<div><dt>Jumlah cetak</dt><dd>' . (($p['format_terbit'] ?? 'cetak') === 'ebook' ? 'Tanpa cetak (e-book)' : e((string) ($p['jumlah_cetak'] ?: $p['jumlah_cetak_diminta'])) . ' eksemplar') . '</dd></div>' . $isbn . '
 		</dl></section>
