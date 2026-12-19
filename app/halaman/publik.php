@@ -357,6 +357,7 @@ function halaman_konten(bool $post, string $slug): void
 		'url_akun' => e(url('/akun')),
 		'url_hki' => e(url('/akun/hki/baru')),
 		'harga_hki' => rupiah(harga_hki()),
+		'unduh_pernyataan_hki' => unduh_surat_pernyataan_hki(1),
 	];
 	$html = preg_replace_callback('/\{\{(\w+)\}\}/', fn ($x) => $ganti[$x[1]] ?? $x[0], (string) preg_replace('/<!--\s*judul:.*?-->\s*/', '', $mentah));
 	$kepala = '<header class="judul-halaman"><nav class="remah" aria-label="Lokasi halaman"><a href="' . e(url('/')) . '">Beranda</a><span aria-hidden="true">/</span><span aria-current="page">' . e($judul) . '</span></nav><h1>' . e($judul) . '</h1></header>';
