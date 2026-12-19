@@ -253,6 +253,31 @@ const JENIS_BERKAS_HKI = [
 ];
 
 const MAKS_PENCIPTA = 10;
+
+/** Banyak versi surat pernyataan hak cipta (1 s.d. N pemegang) di assets/unduh/pernyataan-hki/. */
+const MAKS_PEMEGANG_SURAT = 10;
+
+/**
+ * Pilihan unduh surat pernyataan hak cipta sesuai jumlah pemegang hak.
+ * $awal = jumlah yang dipilih saat halaman dibuka. Di formulir, pilihan ikut
+ * jumlah pencipta (selama pemohon belum memilih sendiri).
+ */
+function unduh_surat_pernyataan_hki(int $awal = 1): string
+{
+	$awal = max(1, min(MAKS_PEMEGANG_SURAT, $awal));
+	$berkas = fn (int $n, string $ext) => url('/assets/unduh/pernyataan-hki/surat-pernyataan-hki-' . $n . '-pemegang.' . $ext);
+	$opsi = '';
+	for ($n = 1; $n <= MAKS_PEMEGANG_SURAT; $n++) {
+		$opsi .= '<option value="' . $n . '"' . ($n === $awal ? ' selected' : '') . '>' . ($n === 1 ? '1 orang (tunggal)' : $n . ' orang') . '</option>';
+	}
+	return '<div class="pilih-surat" data-pilih-surat data-word="' . e($berkas(0, 'docx')) . '" data-pdf="' . e($berkas(0, 'pdf')) . '">'
+		. '<label>Jumlah pemegang hak cipta <select data-jumlah-pemegang aria-label="Jumlah pemegang hak cipta">' . $opsi . '</select></label>'
+		. '<span class="pilih-surat__unduh">' . ikon('unduh') . ' <a data-surat="docx" href="' . e($berkas($awal, 'docx')) . '" download>Word (bisa diisi)</a> · <a data-surat="pdf" href="' . e($berkas($awal, 'pdf')) . '" download>PDF (untuk dicetak)</a></span>'
+		. '</div>'
+		. '<script>document.querySelectorAll("[data-pilih-surat]:not([data-siap])").forEach(function(k){k.setAttribute("data-siap","1");var s=k.querySelector("[data-jumlah-pemegang]");'
+		. 'k.atur=function(n){s.value=String(n);k.querySelectorAll("[data-surat]").forEach(function(a){var x=a.getAttribute("data-surat");a.href=k.getAttribute(x==="docx"?"data-word":"data-pdf").replace("hki-0-pemegang","hki-"+n+"-pemegang");});};'
+		. 's.addEventListener("change",function(){k.dataset.manual="1";k.atur(s.value);});});</script>';
+}
 /** Kolom data pencipta/pemegang, mengikuti templat "Data Pencipta dan Pemegang Hak Karya". */
 const KOLOM_PENCIPTA = [
 	'nama' => 'Nama lengkap', 'nik' => 'NIK', 'email' => 'Email', 'hp' => 'Nomor HP/WhatsApp',
@@ -911,7 +936,8 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 		<fieldset><legend>Berkas</legend>
 			' . ($ada('ktp') ? '<label for="ktp">Scan KTP gabungan <span class="catatan">(berkas lama; foto KTP sekarang diunggah per pencipta di atas)</span></label>' . $ada('ktp') . '<input type="file" id="ktp" name="ktp" accept=".pdf,.jpg,.jpeg,.png">' : '') . '
 			<label for="pernyataan">Surat pernyataan hak cipta * <span class="catatan">(format DJKI, ditandatangani di atas meterai Rp10.000; PDF/JPG/PNG, maks. 5 MB)</span></label>
-			<p class="contoh-unduh">' . ikon('unduh') . '<span>Belum punya suratnya? Unduh contoh: <a href="' . e(url('/assets/unduh/surat-pernyataan-hak-cipta.docx')) . '" download>Word (bisa diisi)</a> · <a href="' . e(url('/assets/unduh/surat-pernyataan-hak-cipta.pdf')) . '" download>PDF (untuk dicetak)</a>. Isi nama, kewarganegaraan, alamat, jenis dan judul ciptaan, lalu setiap pemegang hak cipta menandatangani di atas meterai Rp10.000. Pindai/foto dan unggah di sini.</span></p>
+			<p class="contoh-unduh">' . ikon('unduh') . '<span>Belum punya suratnya? Pilih jumlah pemegang hak cipta, lalu unduh suratnya. Isi nama, kewarganegaraan, alamat, jenis dan judul ciptaan, lalu setiap pemegang hak cipta menandatangani di atas meterai Rp10.000. Pindai/foto dan unggah di sini.</span></p>
+			' . unduh_surat_pernyataan_hki($lain ? 1 : max(1, count($pencipta))) . '
 			' . $ada('pernyataan') . '<input type="file" id="pernyataan" name="pernyataan" accept=".pdf,.jpg,.jpeg,.png">
 			<label for="contoh">Contoh ciptaan * <span class="catatan">(mis. PDF buku lengkap; PDF/DOC/DOCX/JPG/PNG, maks. 30 MB)</span></label>
 			' . $ada('contoh') . '<input type="file" id="contoh" name="contoh" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
@@ -931,11 +957,12 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 	</form>
 </section>
 <script>(function(){var w=document.querySelector("[data-daftar-pencipta]"),t=document.getElementById("templat-pencipta"),maks=' . MAKS_PENCIPTA . ';
-function nomori(){var f=w.querySelectorAll("[data-pencipta]");f.forEach(function(el,i){el.querySelector("[data-nomor]").textContent=i+1;el.querySelector("[data-hapus-pencipta]").hidden=f.length<2;});document.querySelector("[data-tambah-pencipta]").hidden=f.length>=maks;}
+function nomori(){var f=w.querySelectorAll("[data-pencipta]");f.forEach(function(el,i){el.querySelector("[data-nomor]").textContent=i+1;el.querySelector("[data-hapus-pencipta]").hidden=f.length<2;});document.querySelector("[data-tambah-pencipta]").hidden=f.length>=maks;samakanSurat();}
+function samakanSurat(){var k=document.querySelector("[data-pilih-surat]");if(!k||!k.atur||k.dataset.manual)return;var lain=document.querySelector("[data-pemegang]:checked");k.atur(lain&&lain.value==="lain"?1:Math.min(' . MAKS_PEMEGANG_SURAT . ',Math.max(1,w.querySelectorAll("[data-pencipta]").length)));}
 var n=w.querySelectorAll("[data-pencipta]").length;
 document.querySelector("[data-tambah-pencipta]").addEventListener("click",function(){var h=t.innerHTML.split("999").join(String(n++));w.insertAdjacentHTML("beforeend",h);nomori();});
 w.addEventListener("click",function(e){if(e.target.matches("[data-hapus-pencipta]")){e.target.closest("[data-pencipta]").remove();nomori();}});
-document.querySelectorAll("[data-pemegang]").forEach(function(r){r.addEventListener("change",function(){document.querySelector("[data-pemegang-lain]").hidden=document.querySelector("[data-pemegang]:checked").value!=="lain";});});
+document.querySelectorAll("[data-pemegang]").forEach(function(r){r.addEventListener("change",function(){document.querySelector("[data-pemegang-lain]").hidden=document.querySelector("[data-pemegang]:checked").value!=="lain";samakanSurat();});});
 nomori();})();</script>';
 	tampil($judul, $isi, ['panel' => menu_pengaju($h ? '' : '/akun/hki')]);
 }
