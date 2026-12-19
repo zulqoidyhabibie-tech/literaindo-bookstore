@@ -9,6 +9,7 @@ require __DIR__ . '/lib/tampilan.php';
 require __DIR__ . '/lib/berkas.php';
 require __DIR__ . '/lib/skema.php';
 require __DIR__ . '/lib/harga.php';
+require __DIR__ . '/lib/docx.php';
 require __DIR__ . '/halaman/publik.php';
 require __DIR__ . '/halaman/akun.php';
 require __DIR__ . '/halaman/pengaju.php';
@@ -70,6 +71,7 @@ $rute = [
 	'#^/admin/hki$#'                        => 'admin_hki',
 	'#^/admin/hki/jenis$#'                  => 'admin_jenis_ciptaan',
 	'#^/admin/hki/(\d+)$#'                  => 'admin_hki_detail',
+	'#^/admin/hki/(\d+)/data\.docx$#'       => 'unduh_data_hki',
 	'#^/notifikasi$#'                       => 'halaman_notifikasi',
 	'#^/notifikasi/jumlah$#'                => 'notifikasi_jumlah',
 	'#^/notifikasi/(\d+)$#'                 => 'notifikasi_buka',
