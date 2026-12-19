@@ -243,6 +243,8 @@ function nama_jenis_ciptaan(?string $kunci, bool $lengkap = true): string
 
 const JENIS_BERKAS_HKI = [
 	'ktp'        => ['KTP seluruh pencipta', ['pdf', 'jpg', 'jpeg', 'png'], 10],
+	'ktp_orang'  => ['Foto KTP', ['jpg', 'jpeg', 'png', 'pdf'], 10],
+	'npwp'       => ['Foto NPWP', ['jpg', 'jpeg', 'png', 'pdf'], 10],
 	'pernyataan' => ['Surat pernyataan hak cipta', ['pdf', 'jpg', 'jpeg', 'png'], 5],
 	'contoh'     => ['Contoh ciptaan', ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'], 30],
 	'pengalihan' => ['Surat pengalihan hak cipta', ['pdf', 'jpg', 'jpeg', 'png'], 5],
@@ -251,7 +253,15 @@ const JENIS_BERKAS_HKI = [
 ];
 
 const MAKS_PENCIPTA = 10;
-const KOLOM_PENCIPTA = ['nama' => 'Nama lengkap', 'nik' => 'NIK', 'kewarganegaraan' => 'Kewarganegaraan', 'alamat' => 'Alamat lengkap', 'kode_pos' => 'Kode pos', 'email' => 'Email', 'hp' => 'Nomor HP/WhatsApp'];
+/** Kolom data pencipta/pemegang, mengikuti templat "Data Pencipta dan Pemegang Hak Karya". */
+const KOLOM_PENCIPTA = [
+	'nama' => 'Nama lengkap', 'nik' => 'NIK', 'email' => 'Email', 'hp' => 'Nomor HP/WhatsApp',
+	'jenis_kelamin' => 'Jenis kelamin', 'npwp' => 'No. NPWP', 'kewarganegaraan' => 'Negara',
+	'provinsi' => 'Provinsi', 'kabupaten' => 'Kabupaten/kota', 'kecamatan' => 'Kecamatan', 'kelurahan' => 'Kelurahan/desa',
+	'alamat' => 'Alamat lengkap', 'kode_pos' => 'Kode pos',
+];
+/** Kolom wilayah yang wajib diisi untuk WNI. */
+const KOLOM_WILAYAH = ['provinsi', 'kabupaten', 'kecamatan', 'kelurahan'];
 
 
 function harga_hki(): int
@@ -567,21 +577,87 @@ function hki_ubah(bool $post, string $id): void
 function baca_pencipta(): array
 {
 	$out = [];
-	foreach (array_slice((array) ($_POST['pencipta'] ?? []), 0, MAKS_PENCIPTA) as $baris) {
+	foreach (array_slice((array) ($_POST['pencipta'] ?? []), 0, MAKS_PENCIPTA, true) as $kunci => $baris) {
 		if (!is_array($baris)) {
 			continue;
 		}
-		$r = [];
-		foreach (array_keys(KOLOM_PENCIPTA) as $k) {
-			$r[$k] = mb_substr(trim((string) ($baris[$k] ?? '')), 0, $k === 'alamat' ? 500 : 150);
-		}
-		$r['nik'] = preg_replace('/\D/', '', $r['nik']);
-		$r['hp'] = preg_replace('/[^0-9+]/', '', $r['hp']);
-		if (implode('', array_diff_key($r, ['kewarganegaraan' => 1])) !== '') {
+		$r = rapikan_orang($baris);
+		if (implode('', array_diff_key($r, ['kewarganegaraan' => 1, 'ktp_id' => 1, 'npwp_id' => 1])) !== '' || $r['ktp_id'] || $r['npwp_id']) {
+			$r['_k'] = (int) $kunci; // nomor baris di formulir, untuk mencocokkan unggahan foto KTP/NPWP
 			$out[] = $r;
 		}
 	}
 	return $out;
+}
+
+/** Rapikan satu baris data orang (pencipta atau pemegang) dari formulir. */
+function rapikan_orang(array $baris): array
+{
+	$r = [];
+	foreach (array_keys(KOLOM_PENCIPTA) as $k) {
+		$r[$k] = mb_substr(trim((string) ($baris[$k] ?? '')), 0, $k === 'alamat' ? 500 : 150);
+	}
+	$r['nik'] = preg_replace('/\D/', '', $r['nik']);
+	$r['hp'] = preg_replace('/[^0-9+]/', '', $r['hp']);
+	$r['npwp'] = mb_substr(preg_replace('/[^0-9.\-]/', '', $r['npwp']), 0, 25);
+	$r['kode_pos'] = mb_substr($r['kode_pos'], 0, 10);
+	$r['jenis_kelamin'] = in_array($r['jenis_kelamin'], ['Laki-laki', 'Perempuan'], true) ? $r['jenis_kelamin'] : '';
+	$r['ktp_id'] = (int) ($baris['ktp_id'] ?? 0);
+	$r['npwp_id'] = (int) ($baris['npwp_id'] ?? 0);
+	return $r;
+}
+
+/** Simpan foto KTP/NPWP yang diunggah untuk satu orang; id berkas lama dipakai bila tidak ada unggahan baru. */
+function simpan_foto_orang(array $r, string $awalan, int $hki_id): array
+{
+	foreach (['ktp' => 'ktp_orang', 'npwp' => 'npwp'] as $k => $jenis) {
+		$id = (int) ($r[$k . '_id'] ?? 0);
+		if ($id && !satu('SELECT id FROM hki_berkas WHERE id = ? AND hki_id = ? AND jenis = ?', [$id, $hki_id, $jenis])) {
+			$id = 0; // jangan percaya id berkas milik permohonan lain
+		}
+		$baru = simpan_unggahan_hki($k . '_' . $awalan, $jenis, $hki_id);
+		$r[$k . '_id'] = $baru ?: $id;
+	}
+	unset($r['_k']);
+	return $r;
+}
+
+/** Berkas foto (KTP/NPWP) seseorang, atau null. */
+function foto_orang(array $r, string $k): ?array
+{
+	$id = (int) ($r[$k . '_id'] ?? 0);
+	return $id ? satu('SELECT * FROM hki_berkas WHERE id = ?', [$id]) : null;
+}
+
+/**
+ * Kolom isian satu orang (pencipta/pemegang) sesuai templat Data Pencipta,
+ * termasuk unggahan foto KTP dan NPWP.
+ */
+function kolom_orang(string $nama, string $idp, string $unggah, array $p, bool $wajib): string
+{
+	$bintang = $wajib ? ' *' : '';
+	$f = fn (string $k, string $tipe = 'text', string $extra = '', string $tanda = '') => '<div><label for="' . $idp . '-' . $k . '">' . e(KOLOM_PENCIPTA[$k]) . $tanda . '</label><input id="' . $idp . '-' . $k . '" name="' . $nama . '[' . $k . ']" type="' . $tipe . '" value="' . e((string) ($p[$k] ?? '')) . '"' . $extra . '></div>';
+	$jk = (string) ($p['jenis_kelamin'] ?? '');
+	$pilih_jk = '<div><label for="' . $idp . '-jenis_kelamin">Jenis kelamin' . $bintang . '</label><select id="' . $idp . '-jenis_kelamin" name="' . $nama . '[jenis_kelamin]"><option value="">Pilih…</option>'
+		. implode('', array_map(fn ($o) => '<option' . ($jk === $o ? ' selected' : '') . '>' . $o . '</option>', ['Laki-laki', 'Perempuan'])) . '</select></div>';
+	$foto = function (string $k, string $label) use ($nama, $idp, $unggah, $p): string {
+		$b = foto_orang($p, $k);
+		return '<div><label for="' . $idp . '-foto-' . $k . '">' . $label . '</label>'
+			. ($b ? '<p class="berkas-ada">Tersimpan: <a href="' . e(url('/hki/berkas/' . $b['id'])) . '">' . e($b['nama_asli']) . '</a></p>' : '')
+			. '<input type="hidden" name="' . $nama . '[' . $k . '_id]" value="' . ($b ? (int) $b['id'] : '') . '">'
+			. '<input type="file" id="' . $idp . '-foto-' . $k . '" name="' . $k . '_' . $unggah . '" accept=".jpg,.jpeg,.png,.pdf"></div>';
+	};
+	return '<div class="kolom-2">'
+		. $f('nama', 'text', '', $bintang) . $f('nik', 'text', ' inputmode="numeric" maxlength="16" placeholder="16 angka sesuai KTP"', $bintang)
+		. $f('email', 'email', '', $bintang) . $f('hp', 'tel', ' inputmode="tel"', $bintang)
+		. $pilih_jk . $f('npwp', 'text', ' inputmode="numeric" placeholder="jika ada"')
+		. $f('kewarganegaraan', 'text', '', $bintang) . $f('provinsi', 'text', '', $bintang)
+		. $f('kabupaten', 'text', '', $bintang) . $f('kecamatan', 'text', '', $bintang)
+		. $f('kelurahan', 'text', '', $bintang) . $f('kode_pos', 'text', ' inputmode="numeric" maxlength="10"', $bintang)
+		. '<div class="lebar-penuh"><label for="' . $idp . '-alamat">Alamat lengkap' . $bintang . ' <span class="catatan">(nama jalan, nomor rumah, RT/RW, dusun)</span></label><textarea id="' . $idp . '-alamat" name="' . $nama . '[alamat]" rows="2">' . e((string) ($p['alamat'] ?? '')) . '</textarea></div>'
+		. $foto('ktp', 'Foto KTP' . $bintang . ' <span class="catatan">(JPG/PNG/PDF, jelas dan tidak terpotong)</span>')
+		. $foto('npwp', 'Foto NPWP <span class="catatan">(jika ada)</span>')
+		. '</div>';
 }
 
 function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
@@ -606,7 +682,7 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 	if (!$pencipta) {
 		$nama_awal = $pj ? array_filter(array_map('trim', explode("\n", (string) $pj['penulis']))) : [$u['nama']];
 		foreach ($nama_awal ?: [$u['nama']] as $i => $nama) {
-			$pencipta[] = ['nama' => $nama, 'nik' => '', 'kewarganegaraan' => 'Indonesia', 'alamat' => '', 'kode_pos' => '', 'email' => $i === 0 ? $u['email'] : '', 'hp' => $i === 0 ? $u['whatsapp'] : ''];
+			$pencipta[] = ['nama' => $nama, 'kewarganegaraan' => 'Indonesia', 'email' => $i === 0 ? $u['email'] : '', 'hp' => $i === 0 ? $u['whatsapp'] : ''];
 		}
 	}
 	$galat = [];
@@ -621,15 +697,9 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 			'tautan_contoh' => mb_substr(input('tautan_contoh'), 0, 255),
 		]);
 		$pencipta = baca_pencipta();
-		$pemegang = input('pemegang_tipe') === 'lain' ? [
-			'nama' => mb_substr(input('pemegang_nama'), 0, 150),
-			'jenis' => input('pemegang_jenis') === 'badan' ? 'badan' : 'perorangan',
-			'kewarganegaraan' => mb_substr(input('pemegang_kewarganegaraan', 'Indonesia'), 0, 60),
-			'alamat' => mb_substr(input('pemegang_alamat'), 0, 500),
-			'kode_pos' => mb_substr(input('pemegang_kode_pos'), 0, 10),
-			'email' => mb_substr(input('pemegang_email'), 0, 150),
-			'hp' => preg_replace('/[^0-9+]/', '', input('pemegang_hp')),
-		] : [];
+		$pemegang = input('pemegang_tipe') === 'lain'
+			? ['jenis' => (($_POST['pemegang']['jenis'] ?? '') === 'badan' ? 'badan' : 'perorangan')] + rapikan_orang((array) ($_POST['pemegang'] ?? []))
+			: [];
 		if ($kode !== '' && !kode_hki_aktif($kode)) {
 			$galat[] = 'Kode harga khusus "' . $kode . '" tidak dikenal atau sudah tidak berlaku. Periksa lagi, atau kosongkan kolomnya.';
 		}
@@ -655,12 +725,13 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 			}
 			foreach ($pencipta as $i => $p) {
 				$ke = count($pencipta) > 1 ? ' pencipta ke-' . ($i + 1) : ' pencipta';
-				foreach (['nama', 'alamat', 'email', 'hp'] as $k) {
+				$wni = mb_strtolower($p['kewarganegaraan'] ?: 'indonesia') === 'indonesia';
+				foreach (['nama', 'email', 'hp', 'jenis_kelamin', ...($wni ? KOLOM_WILAYAH : []), 'alamat', 'kode_pos'] as $k) {
 					if ($p[$k] === '') {
 						$galat[] = 'Isi ' . mb_strtolower(KOLOM_PENCIPTA[$k]) . $ke . '.';
 					}
 				}
-				if (mb_strtolower($p['kewarganegaraan'] ?: 'indonesia') === 'indonesia' && strlen($p['nik']) !== 16) {
+				if ($wni && strlen($p['nik']) !== 16) {
 					$galat[] = 'NIK' . $ke . ' harus 16 angka.';
 				}
 				if ($p['email'] !== '' && !filter_var($p['email'], FILTER_VALIDATE_EMAIL)) {
@@ -688,10 +759,17 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 					$id = (int) db()->lastInsertId();
 					catat_hki($id, (int) $u['id'], 'Permohonan HKI dibuat' . ($pj ? ' untuk buku "' . $pj['judul'] . '"' : '') . '.', true);
 				}
-				$baru = 0;
 				foreach (['ktp', 'pernyataan', 'contoh', 'pengalihan'] as $j) {
-					$baru += simpan_unggahan_hki($j, $j, $id) ? 1 : 0;
+					simpan_unggahan_hki($j, $j, $id);
 				}
+				// Foto KTP/NPWP tiap orang, lalu simpan id berkasnya di data pencipta/pemegang.
+				foreach ($pencipta as $i => $p) {
+					$pencipta[$i] = simpan_foto_orang($p, 'pc_' . ($p['_k'] ?? $i), $id);
+				}
+				if ($pemegang) {
+					$pemegang = simpan_foto_orang($pemegang, 'pm', $id);
+				}
+				q('UPDATE hki SET pencipta = ?, pemegang = ? WHERE id = ?', [json_encode($pencipta, JSON_UNESCAPED_UNICODE), $pemegang ? json_encode($pemegang, JSON_UNESCAPED_UNICODE) : '', $id]);
 				db()->commit();
 			} catch (RuntimeException $ex) {
 				db()->rollBack();
@@ -702,10 +780,15 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 
 		if (!$galat && $kirim) {
 			$h = segarkan_biaya_hki(satu('SELECT * FROM hki WHERE id = ?', [$id]));
-			foreach (['ktp' => 'KTP seluruh pencipta', 'pernyataan' => 'surat pernyataan hak cipta'] as $j => $label) {
-				if (!berkas_hki($id, $j)) {
-					$galat[] = "Unggah $label.";
+			if (!berkas_hki($id, 'ktp')) { // permohonan lama boleh memakai satu berkas KTP gabungan
+				foreach ($pencipta as $i => $p) {
+					if (empty($p['ktp_id'])) {
+						$galat[] = 'Unggah foto KTP ' . (count($pencipta) > 1 ? 'pencipta ke-' . ($i + 1) : 'pencipta') . '.';
+					}
 				}
+			}
+			if (!berkas_hki($id, 'pernyataan')) {
+				$galat[] = 'Unggah surat pernyataan hak cipta.';
 			}
 			if (!berkas_hki($id, 'contoh') && $h['tautan_contoh'] === '') {
 				$galat[] = 'Unggah contoh ciptaan atau isi tautannya.';
@@ -746,14 +829,10 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 	}
 	$ada = fn (string $j) => $berkas_ada[$j] ?? '';
 
-	$baris_pencipta = function (int $i, array $p): string {
-		$f = fn (string $k, string $tipe = 'text', string $extra = '') => '<div><label for="pc-' . $i . '-' . $k . '">' . e(KOLOM_PENCIPTA[$k]) . '</label><input id="pc-' . $i . '-' . $k . '" name="pencipta[' . $i . '][' . $k . ']" type="' . $tipe . '" value="' . e($p[$k] ?? '') . '"' . $extra . '></div>';
-		return '<fieldset class="pencipta" data-pencipta><legend>Pencipta <span data-nomor>' . ($i + 1) . '</span></legend>
-			<div class="kolom-2">' . $f('nama') . $f('nik', 'text', ' inputmode="numeric" maxlength="16" placeholder="16 angka sesuai KTP"') . $f('email', 'email') . $f('hp', 'tel', ' inputmode="tel"') . $f('kewarganegaraan') . $f('kode_pos', 'text', ' inputmode="numeric" maxlength="10"') . '
-			<div class="lebar-penuh"><label for="pc-' . $i . '-alamat">Alamat lengkap <span class="catatan">(jalan, RT/RW, kelurahan, kecamatan, kabupaten/kota, provinsi)</span></label><textarea id="pc-' . $i . '-alamat" name="pencipta[' . $i . '][alamat]" rows="2">' . e($p['alamat'] ?? '') . '</textarea></div></div>
+	$baris_pencipta = fn (int $i, array $p): string => '<fieldset class="pencipta" data-pencipta><legend>Pencipta <span data-nomor>' . ($i + 1) . '</span></legend>
+			' . kolom_orang('pencipta[' . $i . ']', 'pc-' . $i, 'pc_' . $i, $p, true) . '
 			<button type="button" class="tautan-tombol" data-hapus-pencipta>Hapus pencipta ini</button>
 		</fieldset>';
-	};
 	$daftar_pencipta = '';
 	foreach ($pencipta as $i => $p) {
 		$daftar_pencipta .= $baris_pencipta($i, $p);
@@ -774,7 +853,7 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 		$opsi_jenis .= $opsi === '' ? '' : '<optgroup label="' . e($jenis) . '">' . $opsi . '</optgroup>';
 	}
 	$lain = (bool) $pemegang;
-	$pm = $pemegang + ['nama' => '', 'jenis' => 'perorangan', 'kewarganegaraan' => 'Indonesia', 'alamat' => '', 'kode_pos' => '', 'email' => '', 'hp' => ''];
+	$pm = $pemegang + ['jenis' => 'perorangan', 'kewarganegaraan' => 'Indonesia'];
 	$daftar_galat = $galat ? '<ul class="pesan pesan--galat" role="alert">' . implode('', array_map(fn ($g) => '<li>' . e($g) . '</li>', $galat)) . '</ul>' : '';
 	$judul = $perbaikan ? 'Perbaiki Permohonan HKI' : ($h ? 'Lengkapi Permohonan HKI' : 'Ajukan HKI');
 	$biaya = $h ? (int) $h['biaya'] : $biaya_otomatis;
@@ -822,23 +901,15 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 			<label class="centang"><input type="radio" name="pemegang_tipe" value="pencipta"' . ($lain ? '' : ' checked') . ' data-pemegang> Sama dengan pencipta</label>
 			<label class="centang"><input type="radio" name="pemegang_tipe" value="lain"' . ($lain ? ' checked' : '') . ' data-pemegang> Pihak lain (mis. instansi, sekolah, perusahaan)</label>
 			<div data-pemegang-lain' . ($lain ? '' : ' hidden') . '>
-				<div class="kolom-2">
-					<div><label for="pemegang_nama">Nama pemegang hak *</label><input id="pemegang_nama" name="pemegang_nama" value="' . e($pm['nama']) . '"></div>
-					<div><label for="pemegang_jenis">Jenis</label><select id="pemegang_jenis" name="pemegang_jenis"><option value="perorangan">Perorangan</option><option value="badan"' . ($pm['jenis'] === 'badan' ? ' selected' : '') . '>Badan hukum / instansi</option></select></div>
-					<div><label for="pemegang_email">Email</label><input type="email" id="pemegang_email" name="pemegang_email" value="' . e($pm['email']) . '"></div>
-					<div><label for="pemegang_hp">Nomor HP</label><input id="pemegang_hp" name="pemegang_hp" inputmode="tel" value="' . e($pm['hp']) . '"></div>
-					<div><label for="pemegang_kewarganegaraan">Kewarganegaraan</label><input id="pemegang_kewarganegaraan" name="pemegang_kewarganegaraan" value="' . e($pm['kewarganegaraan']) . '"></div>
-					<div><label for="pemegang_kode_pos">Kode pos</label><input id="pemegang_kode_pos" name="pemegang_kode_pos" inputmode="numeric" value="' . e($pm['kode_pos']) . '"></div>
-					<div class="lebar-penuh"><label for="pemegang_alamat">Alamat lengkap *</label><textarea id="pemegang_alamat" name="pemegang_alamat" rows="2">' . e($pm['alamat']) . '</textarea></div>
-				</div>
+				<label for="pm-jenis">Jenis pemegang hak</label><select id="pm-jenis" name="pemegang[jenis]"><option value="perorangan">Perorangan</option><option value="badan"' . ($pm['jenis'] === 'badan' ? ' selected' : '') . '>Badan hukum / instansi</option></select>
+				' . kolom_orang('pemegang', 'pm', 'pm', $pm, false) . '
 				<label for="pengalihan">Surat pengalihan hak cipta * <span class="catatan">(PDF/JPG/PNG, maks. 5 MB)</span></label>
 				<p class="contoh-unduh">' . ikon('unduh') . '<span>Unduh contoh: <a href="' . e(url('/assets/unduh/surat-pengalihan-hak-cipta.doc')) . '" download>Word (bisa diisi)</a> · <a href="' . e(url('/assets/unduh/surat-pengalihan-hak-cipta.pdf')) . '" download>PDF (untuk dicetak)</a>. Diisi dan ditandatangani pencipta (Pihak I) dan pemegang hak cipta (Pihak II), dengan meterai Rp10.000, lalu pindai/foto dan unggah di sini.</span></p>
 				' . $ada('pengalihan') . '<input type="file" id="pengalihan" name="pengalihan" accept=".pdf,.jpg,.jpeg,.png">
 			</div>
 		</fieldset>
 		<fieldset><legend>Berkas</legend>
-			<label for="ktp">Scan KTP seluruh pencipta * <span class="catatan">(gabungkan dalam satu PDF bila lebih dari satu orang; PDF/JPG/PNG, maks. 10 MB)</span></label>
-			' . $ada('ktp') . '<input type="file" id="ktp" name="ktp" accept=".pdf,.jpg,.jpeg,.png">
+			' . ($ada('ktp') ? '<label for="ktp">Scan KTP gabungan <span class="catatan">(berkas lama; foto KTP sekarang diunggah per pencipta di atas)</span></label>' . $ada('ktp') . '<input type="file" id="ktp" name="ktp" accept=".pdf,.jpg,.jpeg,.png">' : '') . '
 			<label for="pernyataan">Surat pernyataan hak cipta * <span class="catatan">(format DJKI, ditandatangani di atas meterai Rp10.000; PDF/JPG/PNG, maks. 5 MB)</span></label>
 			<p class="contoh-unduh">' . ikon('unduh') . '<span>Belum punya suratnya? Unduh contoh: <a href="' . e(url('/assets/unduh/surat-pernyataan-hak-cipta.docx')) . '" download>Word (bisa diisi)</a> · <a href="' . e(url('/assets/unduh/surat-pernyataan-hak-cipta.pdf')) . '" download>PDF (untuk dicetak)</a>. Isi nama, kewarganegaraan, alamat, jenis dan judul ciptaan, lalu setiap pemegang hak cipta menandatangani di atas meterai Rp10.000. Pindai/foto dan unggah di sini.</span></p>
 			' . $ada('pernyataan') . '<input type="file" id="pernyataan" name="pernyataan" accept=".pdf,.jpg,.jpeg,.png">
@@ -936,13 +1007,44 @@ function data_hki(array $h): string
 		. ($h['nomor_pencatatan'] && $h['status'] === 'SELESAI' ? '<div><dt>No. pencatatan</dt><dd><strong>' . e($h['nomor_pencatatan']) . '</strong></dd></div>' : '')
 		. '</dl><h3>Uraian</h3><p>' . nl2br(e($h['uraian'])) . '</p><h3>Pencipta</h3>';
 	foreach (pencipta_hki($h) as $i => $p) {
-		$out .= '<p><strong>' . ($i + 1) . '. ' . e($p['nama']) . '</strong><br><span class="catatan">NIK ' . e($p['nik'] ?: '-') . ' · ' . e($p['kewarganegaraan'] ?: 'Indonesia') . ' · ' . e($p['email']) . ' · ' . e($p['hp']) . '<br>' . e($p['alamat']) . ($p['kode_pos'] ? ' ' . e($p['kode_pos']) : '') . '</span></p>';
+		$out .= '<p><strong>' . ($i + 1) . '. ' . e($p['nama']) . '</strong><br><span class="catatan">' . ringkas_orang($p) . '</span></p>';
 	}
 	$pm = pemegang_hki($h);
 	$out .= '<h3>Pemegang hak cipta</h3>' . ($pm
-		? '<p><strong>' . e($pm['nama']) . '</strong> (' . ($pm['jenis'] === 'badan' ? 'badan hukum/instansi' : 'perorangan') . ')<br><span class="catatan">' . e($pm['email']) . ' · ' . e($pm['hp']) . '<br>' . e($pm['alamat']) . ' ' . e($pm['kode_pos']) . '</span></p>'
+		? '<p><strong>' . e($pm['nama']) . '</strong> (' . ($pm['jenis'] === 'badan' ? 'badan hukum/instansi' : 'perorangan') . ')<br><span class="catatan">' . ringkas_orang($pm) . '</span></p>'
 		: '<p>Sama dengan pencipta.</p>');
 	return $out;
+}
+
+/** Alamat lengkap satu orang dalam satu baris: jalan, kelurahan, kecamatan, kabupaten, provinsi, kode pos. */
+function alamat_orang(array $p): string
+{
+	$bagian = [$p['alamat'] ?? ''];
+	foreach (array_reverse(KOLOM_WILAYAH) as $k) {
+		$bagian[] = $p[$k] ?? '';
+	}
+	$t = implode(', ', array_filter(array_map('trim', $bagian), 'strlen'));
+	return trim($t . (($p['kode_pos'] ?? '') !== '' ? ' ' . $p['kode_pos'] : ''));
+}
+
+/** Baris keterangan singkat (HTML) untuk satu pencipta/pemegang. */
+function ringkas_orang(array $p): string
+{
+	$isi = array_filter([
+		($p['nik'] ?? '') !== '' ? 'NIK ' . $p['nik'] : '',
+		$p['jenis_kelamin'] ?? '',
+		$p['kewarganegaraan'] ?? 'Indonesia',
+		$p['email'] ?? '',
+		$p['hp'] ?? '',
+		($p['npwp'] ?? '') !== '' ? 'NPWP ' . $p['npwp'] : '',
+	], 'strlen');
+	$foto = [];
+	foreach (['ktp' => 'foto KTP', 'npwp' => 'foto NPWP'] as $k => $label) {
+		if ($b = foto_orang($p, $k)) {
+			$foto[] = '<a href="' . e(url('/hki/berkas/' . $b['id'])) . '">' . $label . '</a>';
+		}
+	}
+	return e(implode(' · ', $isi)) . '<br>' . e(alamat_orang($p)) . ($foto ? '<br>' . implode(' · ', $foto) : '');
 }
 
 function hki_detail(bool $post, string $id): void
@@ -1242,10 +1344,118 @@ function teks_djki(array $h): string
 	$t = "Jenis ciptaan: " . (jenis_ciptaan_daftar()[$h['jenis_ciptaan']][0] ?? nama_jenis_ciptaan($h['jenis_ciptaan'])) . (isset(jenis_ciptaan_daftar()[$h['jenis_ciptaan']]) ? "\nSub-jenis ciptaan: " . nama_jenis_ciptaan($h['jenis_ciptaan'], false) : '') . "\nJudul: {$h['judul']}\nUraian: {$h['uraian']}\n"
 		. 'Tanggal diumumkan: ' . ($h['tanggal_umum'] ? date('d-m-Y', strtotime($h['tanggal_umum'])) : '-') . "\nTempat diumumkan: {$h['tempat_umum']}\n";
 	foreach (pencipta_hki($h) as $i => $p) {
-		$t .= "\nPencipta " . ($i + 1) . "\nNama: {$p['nama']}\nNIK: {$p['nik']}\nKewarganegaraan: {$p['kewarganegaraan']}\nAlamat: {$p['alamat']}\nKode pos: {$p['kode_pos']}\nEmail: {$p['email']}\nHP: {$p['hp']}\n";
+		$t .= "\nPencipta " . ($i + 1) . "\n" . teks_orang($p);
 	}
 	$pm = pemegang_hki($h);
-	$t .= "\nPemegang hak cipta: " . ($pm ? "{$pm['nama']} (" . ($pm['jenis'] === 'badan' ? 'badan hukum' : 'perorangan') . ")\nAlamat: {$pm['alamat']} {$pm['kode_pos']}\nEmail: {$pm['email']}\nHP: {$pm['hp']}" : 'sama dengan pencipta') . "\n";
+	$t .= "\nPemegang hak cipta: " . ($pm ? ($pm['jenis'] === 'badan' ? 'badan hukum' : 'perorangan') . "\n" . teks_orang($pm) : "sama dengan pencipta\n");
+	return $t;
+}
+
+/** Tanggal bentuk panjang, mis. 31 Mei 2024. */
+function tanggal_panjang(string $ymd): string
+{
+	$ts = $ymd !== '' ? strtotime($ymd) : false;
+	if (!$ts) {
+		return '';
+	}
+	$bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+	return date('j', $ts) . ' ' . $bulan[(int) date('n', $ts)] . ' ' . date('Y', $ts);
+}
+
+/**
+ * Isi berkas Word "Data Pencipta dan Pemegang Hak Karya" untuk satu permohonan,
+ * mengikuti templat penerbit (data karya, data tiap pencipta + foto KTP/NPWP,
+ * dan data pemegang hak bila berbeda dengan pencipta).
+ */
+function docx_data_hki(array $h): string
+{
+	$urutan = ['pertama', 'kedua', 'ketiga', 'keempat', 'kelima', 'keenam', 'ketujuh', 'kedelapan', 'kesembilan', 'kesepuluh'];
+	$ktp_gabungan = berkas_hki((int) $h['id'], 'ktp');
+	$nilai = fn ($v) => ($v = trim((string) $v)) === '' ? '-' : $v;
+	$foto = function (array $p, string $k) use ($ktp_gabungan): array {
+		$b = foto_orang($p, $k);
+		if ($b) {
+			$file = DATA_DIR . '/berkas/' . $b['path'];
+			return Docx::siapkan_gambar($file) ? ['gambar' => $file] : ['catatan' => 'Berkas ' . strtoupper(pathinfo($b['path'], PATHINFO_EXTENSION)) . ' tersimpan di website: ' . $b['nama_asli']];
+		}
+		if ($k === 'ktp' && $ktp_gabungan) {
+			return ['catatan' => 'Lihat berkas KTP gabungan di website: ' . $ktp_gabungan['nama_asli']];
+		}
+		return ['catatan' => $k === 'npwp' ? 'Tidak ada' : 'Belum diunggah'];
+	};
+	$baris_orang = function (array $p, bool $badan) use ($nilai, $foto): array {
+		return [
+			['Nama lengkap', $nilai($p['nama'] ?? '')],
+			[$badan ? 'NIK / NIB' : 'NIK', $nilai($p['nik'] ?? '')],
+			['Email', $nilai($p['email'] ?? '')],
+			['No. HP', $nilai($p['hp'] ?? '')],
+			['Jenis Kelamin', $badan ? '-' : $nilai($p['jenis_kelamin'] ?? '')],
+			['No. NPWP', $nilai($p['npwp'] ?? '')],
+			['Alamat Lengkap', $nilai($p['alamat'] ?? '')],
+			['Negara', $nilai($p['kewarganegaraan'] ?? 'Indonesia')],
+			['Provinsi', $nilai($p['provinsi'] ?? '')],
+			['Kabupaten/kota', $nilai($p['kabupaten'] ?? '')],
+			['Kecamatan', $nilai($p['kecamatan'] ?? '')],
+			['Kelurahan/Desa', $nilai($p['kelurahan'] ?? '')],
+			['Kode Pos', $nilai($p['kode_pos'] ?? '')],
+		];
+	};
+
+	$pm = pemegang_hki($h);
+	$d = (new Docx())->judul('DATA KARYA')->paragraf()->tabel([
+		['Judul Karya', $nilai($h['judul'])],
+		['Jenis Ciptaan', $nilai(nama_jenis_ciptaan($h['jenis_ciptaan']))],
+		['Tanggal terbit karya', $nilai(tanggal_panjang((string) $h['tanggal_umum']))],
+		['Tempat terbit karya', $nilai($h['tempat_umum'])],
+		['Deskripsi Karya', $nilai($h['uraian'])],
+	]);
+	foreach (pencipta_hki($h) as $i => $p) {
+		$d->paragraf()->subjudul('DATA PENCIPTA')->subjudul('Nama ' . ($urutan[$i] ?? 'ke-' . ($i + 1)))->paragraf()
+			->tabel([...$baris_orang($p, false),
+				['Pemegang Hak cipta', $pm ? 'Tidak' : 'Ya'],
+				['Foto KTP', $foto($p, 'ktp')],
+				['Foto NPWP', $foto($p, 'npwp')],
+			]);
+	}
+	if ($pm) {
+		$badan = ($pm['jenis'] ?? '') === 'badan';
+		$d->paragraf()->subjudul('DATA PEMEGANG HAK KARYA')->subjudul('Nama pertama' . ($badan ? ' (badan hukum/instansi)' : ''))->paragraf()
+			->tabel([...$baris_orang($pm, $badan), ['Foto KTP', $foto($pm, 'ktp')], ['Foto NPWP', $foto($pm, 'npwp')]]);
+	}
+	$d->paragraf()->paragraf(no_hki($h) . ' · diunduh ' . tanggal(sekarang()) . ' dari ' . $GLOBALS['SITUS']['nama'] . '. File ini tetap dalam format Word (doc), jangan dijadikan PDF.', true);
+	return $d->hasil();
+}
+
+/** Admin: unduh data pencipta & pemegang hak sebagai berkas Word. */
+function unduh_data_hki(bool $post, string $id): void
+{
+	wajib_masuk('admin');
+	$h = satu('SELECT * FROM hki WHERE id = ?', [(int) $id]);
+	if (!$h) {
+		tidak_ditemukan();
+	}
+	if (!Docx::tersedia()) {
+		pesan('Server belum mendukung pembuatan berkas Word (ekstensi PHP zip belum aktif). Aktifkan di hPanel → Konfigurasi PHP → Ekstensi → zip.', 'galat');
+		arahkan('/admin/hki/' . (int) $h['id']);
+	}
+	$isi = docx_data_hki($h);
+	$judul = trim((string) preg_replace('/[^\p{L}\p{N} ._-]+/u', '', $h['judul'])) ?: 'HKI';
+	$nama = 'DATA PENCIPTA DAN PEMEGANG HAK KARYA - ' . mb_substr($judul, 0, 80) . ' (' . no_hki($h) . ').docx';
+	header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+	header('Content-Length: ' . strlen($isi));
+	header('X-Content-Type-Options: nosniff');
+	header("Content-Disposition: attachment; filename=\"" . preg_replace('/[^\x20-\x7E]/', '', str_replace('"', '', $nama)) . "\"; filename*=UTF-8''" . rawurlencode($nama));
+	header('Cache-Control: private, no-store');
+	echo $isi;
+	exit;
+}
+
+function teks_orang(array $p): string
+{
+	$t = '';
+	foreach (KOLOM_PENCIPTA as $k => $label) {
+		$t .= $label . ': ' . ($p[$k] ?? '') . "\n";
+	}
 	return $t;
 }
 
@@ -1369,11 +1579,17 @@ function admin_hki_detail(bool $post, string $id): void
 	}
 
 	// Daftar periksa berkas
-	$cek = [['KTP seluruh pencipta', 'ktp'], ['Surat pernyataan hak cipta', 'pernyataan'], ['Contoh ciptaan', 'contoh']];
+	$cek = [['Surat pernyataan hak cipta', 'pernyataan'], ['Contoh ciptaan', 'contoh']];
 	if (pemegang_hki($h)) {
 		$cek[] = ['Surat pengalihan hak cipta', 'pengalihan'];
 	}
 	$li = '';
+	$ktp_gabungan = berkas_hki($hid, 'ktp');
+	foreach (pencipta_hki($h) as $i => $p) {
+		$b = foto_orang($p, 'ktp') ?: $ktp_gabungan;
+		$li .= '<li class="' . ($b ? 'ada' : 'belum') . '"><span class="periksa__tanda" aria-hidden="true">' . ($b ? '✓' : '') . '</span><span>KTP ' . e($p['nama'] ?: 'pencipta ' . ($i + 1))
+			. ($b ? ' · <a href="' . e(url('/hki/berkas/' . $b['id'])) . '">' . e($b['nama_asli']) . '</a>' : ' · <em>belum ada</em>') . '</span></li>';
+	}
 	foreach ($cek as [$label, $j]) {
 		$b = berkas_hki($hid, $j);
 		$tautan = $j === 'contoh' && !$b && $h['tautan_contoh'] ? '<a href="' . e($h['tautan_contoh']) . '" target="_blank" rel="noopener">tautan</a>' : '';
@@ -1387,7 +1603,7 @@ function admin_hki_detail(bool $post, string $id): void
 	<div class="judul-baris"><h1>' . e($h['judul']) . '</h1>' . label_hki($h['status']) . '</div>
 	' . ($h['status'] !== 'DITOLAK' ? stepper_hki($h) : '') . '
 	<div class="kotak-langkah kotak-langkah--admin"><h2>Tindakan</h2>' . $aksi . '</div>
-	<div class="kotak-langkah"><h2>Berkas HKI</h2><ul class="periksa">' . $li . '</ul>
+	<div class="kotak-langkah"><div class="judul-aksi"><h2>Berkas HKI</h2><a class="tombol tombol--kecil" href="' . e(url('/admin/hki/' . $hid . '/data.docx')) . '">' . ikon('unduh') . ' Unduh Data Pencipta (.docx)</a></div><ul class="periksa">' . $li . '</ul>
 		<details><summary>Salin data untuk formulir DJKI</summary><textarea class="salin-djki" rows="14" readonly onclick="this.select()">' . e(teks_djki($h)) . '</textarea></details></div>
 	<div class="dua-kolom">
 		<section><h2>Pemohon</h2><dl class="data-ringkas">
