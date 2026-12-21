@@ -4454,3 +4454,13 @@ details.mundur .tombol .ikon {
 .pilih-mundur .kartu-opsi {
 	padding: 0.7rem 2.4rem 0.7rem 0.8rem;
 }
+
+/* Kode harga khusus HKI (formulir + halaman pembayaran) */
+.kode-khusus { border-color: var(--warna-utama, #173B57); background: #f7f9fc; }
+.kode-bayar { margin: .75rem 0; padding: .6rem .8rem; border: 1px dashed #b8c4d2; border-radius: 8px; background: #f7f9fc; }
+.kode-bayar summary { cursor: pointer; font-weight: 600; }
+.kode-bayar .catatan { margin: .4rem 0 0; }
+.formulir--sebaris { display: flex; gap: .5rem; flex-wrap: wrap; align-items: stretch; margin-top: .5rem; }
+.formulir--sebaris input { flex: 1 1 10rem; margin: 0; }
+.formulir--sebaris .tombol { margin: 0; }
+#kode_khusus::placeholder, #kode-bayar::placeholder { text-transform: none; }

@@ -314,10 +314,19 @@ function penulis_kami(int $uid): bool
 	return (bool) satu("SELECT id FROM pengajuan WHERE pengguna_id = ? AND status IN ('DITINJAU', 'PERLU_REVISI', 'PROSES_ISBN', 'MENUNGGU_BAYAR_2', 'VERIFIKASI_BAYAR_2', 'LUNAS', 'SELESAI') LIMIT 1", [$uid]);
 }
 
+/**
+ * Rapikan kode yang diketik pemohon: huruf besar, tanpa spasi, titik, atau
+ * tanda baca lain (mis. " mhs 2026." menjadi "MHS2026"). Tanda hubung tetap.
+ */
+function rapikan_kode_hki(string $kode): string
+{
+	return substr((string) preg_replace('/[^A-Z0-9-]/', '', strtoupper($kode)), 0, 30);
+}
+
 /** Kode harga khusus yang masih aktif, atau null. */
 function kode_hki_aktif(string $kode): ?array
 {
-	$kode = strtoupper(trim($kode));
+	$kode = rapikan_kode_hki($kode);
 	return $kode === '' ? null : satu('SELECT * FROM hki_kode WHERE kode = ? AND aktif = 1', [$kode]);
 }
 
@@ -334,6 +343,18 @@ function biaya_hki_untuk(int $uid, ?array $pj, string $kode = ''): array
 		return [harga_hki_penulis(), 'kode'];
 	}
 	return [harga_hki(), 'umum'];
+}
+
+function pesan_kode_salah(string $kode): string
+{
+	return 'Kode harga khusus "' . $kode . '" tidak dikenal atau sudah tidak berlaku, jadi belum dipakai. Periksa lagi ejaannya atau tanyakan kode yang benar ke admin. Kode masih bisa dimasukkan di halaman pembayaran.';
+}
+
+/** Pemohon masih boleh memasukkan kode harga khusus (sebelum bukti bayar dikirim). */
+function boleh_kode_hki(array $h): bool
+{
+	return $h['status'] === 'MENUNGGU_BAYAR' && ($h['bayar_status'] ?? '') !== 'menunggu'
+		&& in_array($h['jenis_biaya'] ?? '', ['umum', ''], true) && (int) $h['biaya'] > harga_hki_penulis();
 }
 
 function label_biaya_hki(array $h): string
@@ -692,7 +713,14 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 		$h = segarkan_biaya_hki($h);
 	}
 	$boleh_kode = !$perbaikan && !($pj && ($pj['paket'] ?? '') === 'pustaka') && (!$h || $h['status'] === 'DRAF');
-	$kode = $post && $boleh_kode ? strtoupper(trim(mb_substr(input('kode_khusus'), 0, 30))) : (string) ($h['kode_khusus'] ?? '');
+	$kode = $post && $boleh_kode ? rapikan_kode_hki(input('kode_khusus')) : (string) ($h['kode_khusus'] ?? '');
+	// Kode yang salah tidak menggagalkan simpan/kirim (agar berkas yang diunggah tidak hilang):
+	// permohonan disimpan dengan harga biasa, dan kode masih bisa dimasukkan di halaman pembayaran.
+	$kode_salah = '';
+	if ($kode !== '' && !kode_hki_aktif($kode)) {
+		$kode_salah = $post ? trim(mb_substr(input('kode_khusus'), 0, 30)) : $kode;
+		$kode = '';
+	}
 	[$biaya_otomatis, $jenis_otomatis] = biaya_hki_untuk((int) $u['id'], $pj, $kode);
 	$v = $h ?: [
 		'jenis_ciptaan' => jenis_ciptaan_bawaan(),
@@ -725,8 +753,8 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 		$pemegang = input('pemegang_tipe') === 'lain'
 			? ['jenis' => (($_POST['pemegang']['jenis'] ?? '') === 'badan' ? 'badan' : 'perorangan')] + rapikan_orang((array) ($_POST['pemegang'] ?? []))
 			: [];
-		if ($kode !== '' && !kode_hki_aktif($kode)) {
-			$galat[] = 'Kode harga khusus "' . $kode . '" tidak dikenal atau sudah tidak berlaku. Periksa lagi, atau kosongkan kolomnya.';
+		if ($kode_salah !== '') {
+			pesan(pesan_kode_salah($kode_salah), 'galat');
 		}
 		if ($v['tautan_contoh'] !== '' && !preg_match('#^https?://#i', $v['tautan_contoh'])) {
 			$galat[] = 'Tautan contoh ciptaan harus diawali https://';
@@ -903,6 +931,11 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 	' . ($perbaikan ? '<p class="pesan pesan--info">Baca catatan admin di halaman permohonan, perbaiki data atau unggah berkas pengganti, lalu tekan <strong>Kirim Perbaikan</strong>.</p>' : $info_biaya) . '
 	' . $daftar_galat . '
 	<form method="post" enctype="multipart/form-data" class="formulir formulir--lebar">' . csrf_field() . '
+		' . ($boleh_kode && $jenis_biaya !== 'penulis' ? '<fieldset class="kode-khusus"><legend>Punya kode harga khusus?</legend>
+			<label for="kode_khusus">Kode harga khusus <span class="catatan">(opsional, isi jika Anda mendapat kode dari kami)</span></label>
+			<input id="kode_khusus" name="kode_khusus" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="mis. MHS2026" value="' . e($kode_salah !== '' ? $kode_salah : $kode) . '">
+			<p class="catatan">Kode yang berlaku mengubah biaya layanan menjadi ' . rupiah(harga_hki_penulis()) . ' dan langsung terlihat setelah Anda menekan Simpan Draf atau Kirim. Huruf besar/kecil dan spasi tidak berpengaruh. Lupa mengisi? Kode masih bisa dimasukkan di halaman pembayaran.</p>
+		</fieldset>' : '') . '
 		<fieldset><legend>Data ciptaan</legend>
 			<label for="jenis_ciptaan">Jenis ciptaan *</label>
 			<select id="jenis_ciptaan" name="jenis_ciptaan">' . $opsi_jenis . '</select>
@@ -944,11 +977,6 @@ function formulir_hki(array $u, ?array $h, ?array $pj, bool $post): void
 			<label for="tautan_contoh">Atau tautan contoh ciptaan <span class="catatan">(untuk lagu, video, aplikasi, atau berkas besar: Google Drive, YouTube, dll.)</span></label>
 			<input type="url" id="tautan_contoh" name="tautan_contoh" placeholder="https://" value="' . e($v['tautan_contoh']) . '">
 		</fieldset>
-		' . ($boleh_kode && $jenis_biaya !== 'penulis' ? '<fieldset><legend>Kode harga khusus</legend>
-			<label for="kode_khusus">Kode harga khusus <span class="catatan">(opsional, isi jika Anda mendapat kode dari kami)</span></label>
-			<input id="kode_khusus" name="kode_khusus" maxlength="30" autocomplete="off" style="text-transform:uppercase" value="' . e($kode) . '">
-			<p class="catatan">Kode yang berlaku mengubah biaya layanan menjadi ' . rupiah(harga_hki_penulis()) . '.</p>
-		</fieldset>' : '') . '
 		<label class="centang siap-terbit"><input type="checkbox" name="setuju" value="1"> Saya menyatakan data dan berkas di atas benar, dan karya ini adalah ciptaan asli para pencipta yang tercantum.</label>
 		<div class="formulir__tombol">
 			<button type="submit" name="aksi" value="kirim" class="tombol">' . ($perbaikan ? 'Kirim Perbaikan' : 'Kirim Permohonan') . '</button>
@@ -1093,6 +1121,17 @@ function hki_detail(bool $post, string $id): void
 			notif_hki($h, 'Pesan baru: ' . mb_substr(input('isi'), 0, 200));
 			q('UPDATE hki SET diubah = ? WHERE id = ?', [sekarang(), $hid]);
 			pesan('Pesan terkirim ke admin.');
+		} elseif ($aksi === 'kode' && boleh_kode_hki($h)) {
+			$kode = rapikan_kode_hki(input('kode_khusus'));
+			if ($kode === '') {
+				pesan('Ketik kode harga khusus Anda terlebih dahulu.', 'galat');
+			} elseif (!kode_hki_aktif($kode)) {
+				pesan(str_replace(' Kode masih bisa dimasukkan di halaman pembayaran.', '', pesan_kode_salah(trim(mb_substr(input('kode_khusus'), 0, 30)))), 'galat');
+			} else {
+				q('UPDATE hki SET kode_khusus = ?, diubah = ? WHERE id = ?', [$kode, sekarang(), $hid]);
+				$h = segarkan_biaya_hki(array_merge($h, ['kode_khusus' => $kode]));
+				pesan('Kode ' . $kode . ' berhasil dipakai. Biaya layanan sekarang ' . rupiah($h['biaya']) . '.');
+			}
 		} elseif ($aksi === 'bukti' && $h['status'] === 'MENUNGGU_BAYAR') {
 			try {
 				$bid = simpan_unggahan_hki('bukti', 'bukti', $hid);
@@ -1115,7 +1154,7 @@ function hki_detail(bool $post, string $id): void
 	$langkah = match ($h['status']) {
 		'DRAF' => '<p>Lengkapi data dan berkas, lalu kirim permohonan.</p><p><a class="tombol" href="' . e(url("/akun/hki/$hid/ubah")) . '">Lengkapi &amp; Kirim</a></p>',
 		'MENUNGGU_BAYAR' => ($h['bayar_status'] === 'ditolak' ? '<p class="pesan pesan--galat">Bukti bayar sebelumnya ditolak: ' . e($h['catatan_bayar'] ?: 'tidak sesuai') . '. Silakan unggah ulang.</p>' : '')
-			. '<div class="tagihan"><div><p>Biaya layanan HKI</p><p class="tagihan__nominal">' . rupiah($h['biaya']) . '</p><p class="catatan">Pindai QRIS dari aplikasi bank atau dompet digital apa pun, bayar tepat sesuai nominal, lalu unggah bukti bayarnya.</p>' . form_bukti(0) . '</div>' . blok_qris((int) $h['biaya']) . '</div>',
+			. '<div class="tagihan"><div><p>Biaya layanan HKI</p><p class="tagihan__nominal">' . rupiah($h['biaya']) . '</p><p class="catatan">Pindai QRIS dari aplikasi bank atau dompet digital apa pun, bayar tepat sesuai nominal, lalu unggah bukti bayarnya.</p>' . (boleh_kode_hki($h) ? form_kode_hki() : (($h['jenis_biaya'] ?? '') === 'kode' ? '<p class="pesan pesan--ok">Harga khusus dengan kode <strong>' . e($h['kode_khusus']) . '</strong> sudah dipakai.</p>' : '')) . form_bukti(0) . '</div>' . blok_qris((int) $h['biaya']) . '</div>',
 		'VERIFIKASI_BAYAR' => '<p>Bukti pembayaran Anda sedang dicek bagian keuangan, biasanya dalam 1×24 jam kerja.</p>',
 		'DIPERIKSA' => '<p>Admin sedang memeriksa data dan berkas Anda sebelum didaftarkan ke DJKI.' . ($pj && !in_array($pj['status'], ['MENUNGGU_BAYAR_2', 'VERIFIKASI_BAYAR_2', 'LUNAS', 'SELESAI'], true) ? ' HKI buku didaftarkan setelah buku terbit.' : '') . '</p>',
 		'PERLU_PERBAIKAN' => '<p>Admin meminta perbaikan. Baca catatannya di bagian Riwayat, lalu kirim perbaikan.</p><p><a class="tombol" href="' . e(url("/akun/hki/$hid/ubah")) . '">Perbaiki Permohonan</a></p>',
@@ -1138,6 +1177,19 @@ function hki_detail(bool $post, string $id): void
 	</div>
 </section>';
 	tampil($h['judul'], $isi, ['panel' => menu_pengaju('/akun/hki')]);
+}
+
+/** Kotak kecil memasukkan kode harga khusus di halaman pembayaran HKI. */
+function form_kode_hki(): string
+{
+	return '<details class="kode-bayar"><summary>Punya kode harga khusus?</summary>
+		<form method="post" class="formulir formulir--sebaris">' . csrf_field() . '<input type="hidden" name="aksi" value="kode">
+			<label for="kode-bayar" class="tersembunyi">Kode harga khusus</label>
+			<input id="kode-bayar" name="kode_khusus" maxlength="40" required autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="mis. MHS2026">
+			<button type="submit" class="tombol tombol--kedua">Pakai Kode</button>
+		</form>
+		<p class="catatan">Biaya menjadi ' . rupiah(harga_hki_penulis()) . ' jika kodenya berlaku. Masukkan kode sebelum membayar.</p>
+	</details>';
 }
 
 /** Kotak HKI di halaman pengajuan buku (penulis). */
